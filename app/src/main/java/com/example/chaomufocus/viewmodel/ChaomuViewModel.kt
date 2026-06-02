@@ -1,0 +1,114 @@
+package com.example.chaomufocus
+
+import android.content.Context
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.ViewModel
+
+class ChaomuViewModel : ViewModel() {
+    val plans = mutableStateListOf<Plan>()
+    val records = mutableStateListOf<FocusRecord>()
+    val exchangeRecords = mutableStateListOf<ExchangeRecord>()
+    val ownedGoodIds = mutableStateListOf<Int>()
+    val whitelistApps = mutableStateListOf<String>()
+
+    val currentPage = mutableStateOf(AppPage.Home)
+    val runningPlan = mutableStateOf<Plan?>(null)
+    val editingPlan = mutableStateOf<Plan?>(null)
+
+    val todayFocusMinutes = mutableStateOf(0)
+    val totalFocusMinutes = mutableStateOf(0)
+    val coinBalance = mutableStateOf(0)
+    val dailyGoalMinutes = mutableStateOf(60)
+    val currentFocusDate = mutableStateOf(currentDateText())
+    val currentStreakDays = mutableStateOf(0)
+    val bestStreakDays = mutableStateOf(0)
+    val lastGoalCompletedDate = mutableStateOf("")
+    val lastRewardMessage = mutableStateOf("")
+    val shopMessage = mutableStateOf("")
+    val emergencyPassword = mutableStateOf("")
+    val rewardCoinsPerCycle = mutableStateOf(10)
+
+    fun saveAllData(context: Context) {
+        saveAppData(
+            context = context,
+            plans = plans,
+            records = records,
+            exchangeRecords = exchangeRecords,
+            ownedGoodIds = ownedGoodIds,
+            whitelistApps = whitelistApps,
+            todayFocusMinutes = todayFocusMinutes.value,
+            totalFocusMinutes = totalFocusMinutes.value,
+            coinBalance = coinBalance.value,
+            dailyGoalMinutes = dailyGoalMinutes.value,
+            currentFocusDate = currentFocusDate.value,
+            currentStreakDays = currentStreakDays.value,
+            bestStreakDays = bestStreakDays.value,
+            lastGoalCompletedDate = lastGoalCompletedDate.value,
+            emergencyPassword = emergencyPassword.value,
+            rewardCoinsPerCycle = rewardCoinsPerCycle.value
+        )
+    }
+
+    fun loadInitialData(context: Context) {
+        val preferences = context.getSharedPreferences("chaomu_data", Context.MODE_PRIVATE)
+
+        plans.clear()
+        plans.addAll(loadPlans(context))
+
+        records.clear()
+        records.addAll(loadRecords(context))
+
+        exchangeRecords.clear()
+        exchangeRecords.addAll(loadExchangeRecords(context))
+
+        ownedGoodIds.clear()
+        ownedGoodIds.addAll(loadOwnedGoodIds(context))
+
+        whitelistApps.clear()
+        whitelistApps.addAll(loadWhitelistApps(context))
+
+        val todayDate = currentDateText()
+        val savedDate = preferences.getString("currentFocusDate", null)
+        val savedTodayFocusMinutes = preferences.getInt("todayFocusMinutes", 0)
+        val savedTotalFocusMinutes = preferences.getInt("totalFocusMinutes", savedTodayFocusMinutes)
+
+        todayFocusMinutes.value = if (savedDate == null || savedDate == todayDate) savedTodayFocusMinutes else 0
+        totalFocusMinutes.value = savedTotalFocusMinutes
+        currentFocusDate.value = todayDate
+        coinBalance.value = preferences.getInt("coinBalance", 0)
+        dailyGoalMinutes.value = preferences.getInt("dailyGoalMinutes", 60)
+        currentStreakDays.value = preferences.getInt("currentStreakDays", 0)
+        bestStreakDays.value = preferences.getInt("bestStreakDays", currentStreakDays.value)
+        lastGoalCompletedDate.value = preferences.getString("lastGoalCompletedDate", "") ?: ""
+        emergencyPassword.value = preferences.getString("emergencyPassword", "") ?: ""
+        rewardCoinsPerCycle.value = preferences.getInt("rewardCoinsPerCycle", 10).coerceIn(1, 100)
+
+        val daysAfterLastGoal = daysBetweenDateText(lastGoalCompletedDate.value, todayDate)
+        val shouldResetBrokenStreak = daysAfterLastGoal != null && daysAfterLastGoal > 1
+        if (shouldResetBrokenStreak) {
+            currentStreakDays.value = 0
+        }
+
+        var shouldSaveAfterLoading = savedDate == null || savedDate != todayDate || shouldResetBrokenStreak
+        if (
+            dailyGoalMinutes.value > 0 &&
+            todayFocusMinutes.value >= dailyGoalMinutes.value &&
+            lastGoalCompletedDate.value != todayDate
+        ) {
+            currentStreakDays.value = when {
+                lastGoalCompletedDate.value.isBlank() -> 1
+                daysAfterLastGoal == 1L -> currentStreakDays.value + 1
+                daysAfterLastGoal == 0L -> currentStreakDays.value
+                else -> 1
+            }
+            bestStreakDays.value = maxOf(bestStreakDays.value, currentStreakDays.value)
+            lastGoalCompletedDate.value = todayDate
+            shouldSaveAfterLoading = true
+        }
+
+        if (shouldSaveAfterLoading) {
+            saveAllData(context)
+        }
+    }
+}
