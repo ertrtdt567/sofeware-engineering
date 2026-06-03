@@ -90,7 +90,9 @@ class PreferenceStoreTest {
             rewardCoinsPerCycle = 10,
             dailyGoalBonusCoins = 20,
             streakBonusCoins = 5,
-            notificationsEnabled = true
+            notificationsEnabled = true,
+            alarmReminderEnabled = true,
+            pauseOnLeaveEnabled = true
         )
 
         assertTrue(backupJson.contains("\"dataVersion\":$CurrentDataVersion"))
@@ -98,6 +100,8 @@ class PreferenceStoreTest {
         assertTrue(backupJson.contains("\"exchangeRecords\":["))
         assertTrue(backupJson.contains("\"emergencyExitRecords\":["))
         assertTrue(backupJson.contains("\"notificationsEnabled\":true"))
+        assertTrue(backupJson.contains("\"alarmReminderEnabled\":true"))
+        assertTrue(backupJson.contains("\"pauseOnLeaveEnabled\":true"))
         assertTrue(backupJson.contains("英语,阅读|听力"))
     }
 
@@ -122,7 +126,9 @@ class PreferenceStoreTest {
             rewardCoinsPerCycle = 10,
             dailyGoalBonusCoins = 20,
             streakBonusCoins = 5,
-            notificationsEnabled = true
+            notificationsEnabled = true,
+            alarmReminderEnabled = true,
+            pauseOnLeaveEnabled = false
         )
 
         val backup = parseBackupJson(backupJson)
@@ -133,5 +139,7 @@ class PreferenceStoreTest {
         assertEquals(20, backup?.dailyGoalBonusCoins)
         assertEquals(5, backup?.streakBonusCoins)
         assertTrue(backup?.notificationsEnabled == true)
+        assertTrue(backup?.alarmReminderEnabled == true)
+        assertFalse(backup?.pauseOnLeaveEnabled == true)
     }
 }

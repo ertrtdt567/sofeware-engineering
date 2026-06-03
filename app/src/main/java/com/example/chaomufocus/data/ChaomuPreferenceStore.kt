@@ -24,6 +24,8 @@ private object PreferenceKeys {
     const val DailyGoalBonusCoins = "dailyGoalBonusCoins"
     const val StreakBonusCoins = "streakBonusCoins"
     const val NotificationsEnabled = "notificationsEnabled"
+    const val AlarmReminderEnabled = "alarmReminderEnabled"
+    const val PauseOnLeaveEnabled = "pauseOnLeaveEnabled"
 }
 
 const val CurrentDataVersion = 2
@@ -48,7 +50,9 @@ fun saveAppData(
     rewardCoinsPerCycle: Int,
     dailyGoalBonusCoins: Int,
     streakBonusCoins: Int,
-    notificationsEnabled: Boolean
+    notificationsEnabled: Boolean,
+    alarmReminderEnabled: Boolean,
+    pauseOnLeaveEnabled: Boolean
 ) {
     context.getSharedPreferences(PreferenceKeys.StoreName, Context.MODE_PRIVATE)
         .edit()
@@ -72,6 +76,8 @@ fun saveAppData(
         .putInt(PreferenceKeys.DailyGoalBonusCoins, dailyGoalBonusCoins)
         .putInt(PreferenceKeys.StreakBonusCoins, streakBonusCoins)
         .putBoolean(PreferenceKeys.NotificationsEnabled, notificationsEnabled)
+        .putBoolean(PreferenceKeys.AlarmReminderEnabled, alarmReminderEnabled)
+        .putBoolean(PreferenceKeys.PauseOnLeaveEnabled, pauseOnLeaveEnabled)
         .apply()
 }
 
@@ -189,7 +195,9 @@ fun buildBackupJson(
     rewardCoinsPerCycle: Int,
     dailyGoalBonusCoins: Int,
     streakBonusCoins: Int,
-    notificationsEnabled: Boolean
+    notificationsEnabled: Boolean,
+    alarmReminderEnabled: Boolean,
+    pauseOnLeaveEnabled: Boolean
 ): String {
     return buildObjectJson(
         "dataVersion" to CurrentDataVersion.toString(),
@@ -211,7 +219,9 @@ fun buildBackupJson(
         "rewardCoinsPerCycle" to rewardCoinsPerCycle.toString(),
         "dailyGoalBonusCoins" to dailyGoalBonusCoins.toString(),
         "streakBonusCoins" to streakBonusCoins.toString(),
-        "notificationsEnabled" to notificationsEnabled.toString()
+        "notificationsEnabled" to notificationsEnabled.toString(),
+        "alarmReminderEnabled" to alarmReminderEnabled.toString(),
+        "pauseOnLeaveEnabled" to pauseOnLeaveEnabled.toString()
     )
 }
 
@@ -239,7 +249,9 @@ fun parseBackupJson(text: String): ChaomuBackupData? {
         rewardCoinsPerCycle = fields["rewardCoinsPerCycle"]?.toIntOrNull() ?: 10,
         dailyGoalBonusCoins = fields["dailyGoalBonusCoins"]?.toIntOrNull() ?: 20,
         streakBonusCoins = fields["streakBonusCoins"]?.toIntOrNull() ?: 5,
-        notificationsEnabled = fields["notificationsEnabled"]?.toBooleanStrictOrNull() ?: false
+        notificationsEnabled = fields["notificationsEnabled"]?.toBooleanStrictOrNull() ?: false,
+        alarmReminderEnabled = fields["alarmReminderEnabled"]?.toBooleanStrictOrNull() ?: false,
+        pauseOnLeaveEnabled = fields["pauseOnLeaveEnabled"]?.toBooleanStrictOrNull() ?: true
     )
 }
 

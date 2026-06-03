@@ -3,10 +3,19 @@ package com.example.chaomufocus
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.os.Build
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -18,22 +27,86 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.chaomufocus.ui.theme.ChaomuFocusTheme
 
+private const val StopFocusAlarmAction = "com.example.chaomufocus.STOP_FOCUS_ALARM"
+
+class AlarmStopReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == StopFocusAlarmAction) {
+            FocusAlarmFeedback.stop()
+            NotificationManagerCompat.from(context).cancel(1002)
+        }
+    }
+}
+
+private object FocusAlarmFeedback {
+    private var ringtone: Ringtone? = null
+    private var vibrator: Vibrator? = null
+
+    fun start(context: Context) {
+        stop()
+
+        runCatching {
+            vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                context.getSystemService(VibratorManager::class.java).defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            }
+
+            val pattern = longArrayOf(0, 500, 250, 500, 250, 700)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator?.vibrate(VibrationEffect.createWaveform(pattern, 0))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator?.vibrate(pattern, 0)
+            }
+        }
+
+        runCatching {
+            ringtone = RingtoneManager.getRingtone(
+                context,
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            )
+            ringtone?.play()
+        }
+    }
+
+    fun stop() {
+        runCatching { ringtone?.stop() }
+        ringtone = null
+        runCatching { vibrator?.cancel() }
+        vibrator = null
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        requestNotificationPermissionIfNeeded()
 
         setContent {
             ChaomuFocusTheme {
                 ChaomuApp()
             }
         }
+    }
+}
+
+private fun ComponentActivity.requestNotificationPermissionIfNeeded() {
+    if (
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) {
+        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1003)
     }
 }
 
@@ -155,8 +228,18 @@ fun ChaomuApp() {
                 if (plan != null) {
                     FocusScreen(
                         plan = plan,
-                        whitelistApps = appState.whitelistApps,
                         emergencyPassword = appState.emergencyPassword.value,
+                        alarmReminderEnabled = appState.alarmReminderEnabled.value,
+                        pauseOnLeaveEnabled = appState.pauseOnLeaveEnabled.value,
+                        onAlarmReminder = { title, content ->
+                            showFocusNotification(context, title, content, highPriority = true)
+                        },
+                        onStopAlarm = {
+                            stopFocusAlarm(context)
+                        },
+                        onLeavePaused = {
+                            appState.lastRewardMessage.value = "检测到离开应用，本次专注已自动暂停，返回后可继续"
+                        },
                         onFinish = { completedMinutes ->
                             val baseReward = plan.cycleCount * appState.rewardCoinsPerCycle.value
                             var bonusReward = 0
@@ -203,7 +286,7 @@ fun ChaomuApp() {
 
                             appState.saveAllData(context)
                             if (appState.notificationsEnabled.value) {
-                                showFocusDoneNotification(context, plan.name, rewardCoins)
+                                showFocusNotification(context, "专注完成", "${plan.name} 已完成，获得 $rewardCoins 金币")
                             }
 
                             appState.currentPage.value = AppPage.Home
@@ -249,13 +332,17 @@ fun ChaomuApp() {
                     dailyGoalBonusCoins = appState.dailyGoalBonusCoins.value,
                     streakBonusCoins = appState.streakBonusCoins.value,
                     notificationsEnabled = appState.notificationsEnabled.value,
-                    onSaveSettings = { newGoalMinutes, newPassword, newRewardCoinsPerCycle, newDailyGoalBonus, newStreakBonus, newNotificationsEnabled ->
+                    alarmReminderEnabled = appState.alarmReminderEnabled.value,
+                    pauseOnLeaveEnabled = appState.pauseOnLeaveEnabled.value,
+                    onSaveSettings = { newGoalMinutes, newPassword, newRewardCoinsPerCycle, newDailyGoalBonus, newStreakBonus, newNotificationsEnabled, newAlarmReminderEnabled, newPauseOnLeaveEnabled ->
                         appState.dailyGoalMinutes.value = newGoalMinutes
                         appState.emergencyPassword.value = newPassword
                         appState.rewardCoinsPerCycle.value = newRewardCoinsPerCycle
                         appState.dailyGoalBonusCoins.value = newDailyGoalBonus
                         appState.streakBonusCoins.value = newStreakBonus
                         appState.notificationsEnabled.value = newNotificationsEnabled
+                        appState.alarmReminderEnabled.value = newAlarmReminderEnabled
+                        appState.pauseOnLeaveEnabled.value = newPauseOnLeaveEnabled
                         appState.saveAllData(context)
                         appState.currentPage.value = AppPage.Home
                     },
@@ -388,11 +475,32 @@ fun ChaomuApp() {
     }
 }
 
-private fun showFocusDoneNotification(context: Context, planName: String, rewardCoins: Int) {
-    val channelId = "focus_done"
+private fun showFocusNotification(
+    context: Context,
+    title: String,
+    content: String,
+    highPriority: Boolean = false
+) {
+    val channelId = if (highPriority) "focus_alarm_v2" else "focus_done"
+    val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        val channel = NotificationChannel(channelId, "专注完成提醒", NotificationManager.IMPORTANCE_DEFAULT)
+        val channel = NotificationChannel(
+            channelId,
+            if (highPriority) "专注闹钟提醒" else "专注完成提醒",
+            if (highPriority) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
+        )
+        if (highPriority) {
+            channel.setSound(
+                alarmSound,
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            channel.enableVibration(true)
+            channel.vibrationPattern = longArrayOf(0, 500, 250, 500)
+        }
         manager.createNotificationChannel(channel)
     }
 
@@ -400,15 +508,44 @@ private fun showFocusDoneNotification(context: Context, planName: String, reward
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
     ) {
+        if (highPriority) {
+            FocusAlarmFeedback.start(context)
+        }
         return
     }
 
     val notification = NotificationCompat.Builder(context, channelId)
         .setSmallIcon(R.mipmap.ic_launcher)
-        .setContentTitle("专注完成")
-        .setContentText("$planName 已完成，获得 $rewardCoins 金币")
+        .setContentTitle(title)
+        .setContentText(content)
+        .setPriority(if (highPriority) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+        .setSound(alarmSound)
+        .setVibrate(if (highPriority) longArrayOf(0, 500, 250, 500) else null)
+        .setDefaults(NotificationCompat.DEFAULT_ALL)
         .setAutoCancel(true)
+        .apply {
+            if (highPriority) {
+                addAction(
+                    R.mipmap.ic_launcher,
+                    "关闭闹钟",
+                    PendingIntent.getBroadcast(
+                        context,
+                        1004,
+                        Intent(context, AlarmStopReceiver::class.java).setAction(StopFocusAlarmAction),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                )
+            }
+        }
         .build()
 
-    NotificationManagerCompat.from(context).notify(1001, notification)
+    NotificationManagerCompat.from(context).notify(if (highPriority) 1002 else 1001, notification)
+    if (highPriority) {
+        FocusAlarmFeedback.start(context)
+    }
+}
+
+private fun stopFocusAlarm(context: Context) {
+    FocusAlarmFeedback.stop()
+    NotificationManagerCompat.from(context).cancel(1002)
 }

@@ -72,6 +72,8 @@ data class ChaomuBackupData(
     val rewardCoinsPerCycle: Int,
     val dailyGoalBonusCoins: Int,
     val streakBonusCoins: Int,
-    val notificationsEnabled: Boolean
+    val notificationsEnabled: Boolean,
+    val alarmReminderEnabled: Boolean,
+    val pauseOnLeaveEnabled: Boolean
 )
 

@@ -33,6 +33,8 @@ class ChaomuViewModel : ViewModel() {
     val dailyGoalBonusCoins = mutableStateOf(20)
     val streakBonusCoins = mutableStateOf(5)
     val notificationsEnabled = mutableStateOf(false)
+    val alarmReminderEnabled = mutableStateOf(false)
+    val pauseOnLeaveEnabled = mutableStateOf(true)
 
     fun saveAllData(context: Context) {
         saveAppData(
@@ -55,7 +57,9 @@ class ChaomuViewModel : ViewModel() {
             rewardCoinsPerCycle = rewardCoinsPerCycle.value,
             dailyGoalBonusCoins = dailyGoalBonusCoins.value,
             streakBonusCoins = streakBonusCoins.value,
-            notificationsEnabled = notificationsEnabled.value
+            notificationsEnabled = notificationsEnabled.value,
+            alarmReminderEnabled = alarmReminderEnabled.value,
+            pauseOnLeaveEnabled = pauseOnLeaveEnabled.value
         )
     }
 
@@ -98,6 +102,8 @@ class ChaomuViewModel : ViewModel() {
         dailyGoalBonusCoins.value = preferences.getInt("dailyGoalBonusCoins", 20).coerceIn(0, 500)
         streakBonusCoins.value = preferences.getInt("streakBonusCoins", 5).coerceIn(0, 200)
         notificationsEnabled.value = preferences.getBoolean("notificationsEnabled", false)
+        alarmReminderEnabled.value = preferences.getBoolean("alarmReminderEnabled", false)
+        pauseOnLeaveEnabled.value = preferences.getBoolean("pauseOnLeaveEnabled", true)
 
         val daysAfterLastGoal = daysBetweenDateText(lastGoalCompletedDate.value, todayDate)
         val shouldResetBrokenStreak = daysAfterLastGoal != null && daysAfterLastGoal > 1
@@ -147,7 +153,9 @@ class ChaomuViewModel : ViewModel() {
             rewardCoinsPerCycle = rewardCoinsPerCycle.value,
             dailyGoalBonusCoins = dailyGoalBonusCoins.value,
             streakBonusCoins = streakBonusCoins.value,
-            notificationsEnabled = notificationsEnabled.value
+            notificationsEnabled = notificationsEnabled.value,
+            alarmReminderEnabled = alarmReminderEnabled.value,
+            pauseOnLeaveEnabled = pauseOnLeaveEnabled.value
         )
     }
 
@@ -180,6 +188,8 @@ class ChaomuViewModel : ViewModel() {
         dailyGoalBonusCoins.value = backup.dailyGoalBonusCoins.coerceIn(0, 500)
         streakBonusCoins.value = backup.streakBonusCoins.coerceIn(0, 200)
         notificationsEnabled.value = backup.notificationsEnabled
+        alarmReminderEnabled.value = backup.alarmReminderEnabled
+        pauseOnLeaveEnabled.value = backup.pauseOnLeaveEnabled
 
         saveAllData(context)
         return true
