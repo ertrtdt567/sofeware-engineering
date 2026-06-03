@@ -38,10 +38,40 @@ data class ExchangeRecord(
     val costCoins: Int
 )
 
+data class EmergencyExitRecord(
+    val id: Int,
+    val dateText: String,
+    val planName: String,
+    val completedCycles: Int,
+    val reason: String
+)
+
 data class Achievement(
     val title: String,
     val description: String,
     val unlocked: Boolean,
     val progressText: String
+)
+
+data class ChaomuBackupData(
+    val plans: List<Plan>,
+    val records: List<FocusRecord>,
+    val exchangeRecords: List<ExchangeRecord>,
+    val emergencyExitRecords: List<EmergencyExitRecord>,
+    val ownedGoodIds: List<Int>,
+    val whitelistApps: List<String>,
+    val todayFocusMinutes: Int,
+    val totalFocusMinutes: Int,
+    val coinBalance: Int,
+    val dailyGoalMinutes: Int,
+    val currentFocusDate: String,
+    val currentStreakDays: Int,
+    val bestStreakDays: Int,
+    val lastGoalCompletedDate: String,
+    val emergencyPassword: String,
+    val rewardCoinsPerCycle: Int,
+    val dailyGoalBonusCoins: Int,
+    val streakBonusCoins: Int,
+    val notificationsEnabled: Boolean
 )
 

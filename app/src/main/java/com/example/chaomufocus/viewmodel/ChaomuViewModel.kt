@@ -9,6 +9,7 @@ class ChaomuViewModel : ViewModel() {
     val plans = mutableStateListOf<Plan>()
     val records = mutableStateListOf<FocusRecord>()
     val exchangeRecords = mutableStateListOf<ExchangeRecord>()
+    val emergencyExitRecords = mutableStateListOf<EmergencyExitRecord>()
     val ownedGoodIds = mutableStateListOf<Int>()
     val whitelistApps = mutableStateListOf<String>()
 
@@ -26,8 +27,12 @@ class ChaomuViewModel : ViewModel() {
     val lastGoalCompletedDate = mutableStateOf("")
     val lastRewardMessage = mutableStateOf("")
     val shopMessage = mutableStateOf("")
+    val dataMessage = mutableStateOf("")
     val emergencyPassword = mutableStateOf("")
     val rewardCoinsPerCycle = mutableStateOf(10)
+    val dailyGoalBonusCoins = mutableStateOf(20)
+    val streakBonusCoins = mutableStateOf(5)
+    val notificationsEnabled = mutableStateOf(false)
 
     fun saveAllData(context: Context) {
         saveAppData(
@@ -35,6 +40,7 @@ class ChaomuViewModel : ViewModel() {
             plans = plans,
             records = records,
             exchangeRecords = exchangeRecords,
+            emergencyExitRecords = emergencyExitRecords,
             ownedGoodIds = ownedGoodIds,
             whitelistApps = whitelistApps,
             todayFocusMinutes = todayFocusMinutes.value,
@@ -46,7 +52,10 @@ class ChaomuViewModel : ViewModel() {
             bestStreakDays = bestStreakDays.value,
             lastGoalCompletedDate = lastGoalCompletedDate.value,
             emergencyPassword = emergencyPassword.value,
-            rewardCoinsPerCycle = rewardCoinsPerCycle.value
+            rewardCoinsPerCycle = rewardCoinsPerCycle.value,
+            dailyGoalBonusCoins = dailyGoalBonusCoins.value,
+            streakBonusCoins = streakBonusCoins.value,
+            notificationsEnabled = notificationsEnabled.value
         )
     }
 
@@ -61,6 +70,9 @@ class ChaomuViewModel : ViewModel() {
 
         exchangeRecords.clear()
         exchangeRecords.addAll(loadExchangeRecords(context))
+
+        emergencyExitRecords.clear()
+        emergencyExitRecords.addAll(loadEmergencyExitRecords(context))
 
         ownedGoodIds.clear()
         ownedGoodIds.addAll(loadOwnedGoodIds(context))
@@ -83,6 +95,9 @@ class ChaomuViewModel : ViewModel() {
         lastGoalCompletedDate.value = preferences.getString("lastGoalCompletedDate", "") ?: ""
         emergencyPassword.value = preferences.getString("emergencyPassword", "") ?: ""
         rewardCoinsPerCycle.value = preferences.getInt("rewardCoinsPerCycle", 10).coerceIn(1, 100)
+        dailyGoalBonusCoins.value = preferences.getInt("dailyGoalBonusCoins", 20).coerceIn(0, 500)
+        streakBonusCoins.value = preferences.getInt("streakBonusCoins", 5).coerceIn(0, 200)
+        notificationsEnabled.value = preferences.getBoolean("notificationsEnabled", false)
 
         val daysAfterLastGoal = daysBetweenDateText(lastGoalCompletedDate.value, todayDate)
         val shouldResetBrokenStreak = daysAfterLastGoal != null && daysAfterLastGoal > 1
@@ -110,5 +125,63 @@ class ChaomuViewModel : ViewModel() {
         if (shouldSaveAfterLoading) {
             saveAllData(context)
         }
+    }
+
+    fun buildCurrentBackupJson(): String {
+        return buildBackupJson(
+            plans = plans,
+            records = records,
+            exchangeRecords = exchangeRecords,
+            emergencyExitRecords = emergencyExitRecords,
+            ownedGoodIds = ownedGoodIds,
+            whitelistApps = whitelistApps,
+            todayFocusMinutes = todayFocusMinutes.value,
+            totalFocusMinutes = totalFocusMinutes.value,
+            coinBalance = coinBalance.value,
+            dailyGoalMinutes = dailyGoalMinutes.value,
+            currentFocusDate = currentFocusDate.value,
+            currentStreakDays = currentStreakDays.value,
+            bestStreakDays = bestStreakDays.value,
+            lastGoalCompletedDate = lastGoalCompletedDate.value,
+            emergencyPassword = emergencyPassword.value,
+            rewardCoinsPerCycle = rewardCoinsPerCycle.value,
+            dailyGoalBonusCoins = dailyGoalBonusCoins.value,
+            streakBonusCoins = streakBonusCoins.value,
+            notificationsEnabled = notificationsEnabled.value
+        )
+    }
+
+    fun restoreFromBackupJson(context: Context, text: String): Boolean {
+        val backup = parseBackupJson(text) ?: return false
+
+        plans.clear()
+        plans.addAll(backup.plans)
+        records.clear()
+        records.addAll(backup.records)
+        exchangeRecords.clear()
+        exchangeRecords.addAll(backup.exchangeRecords)
+        emergencyExitRecords.clear()
+        emergencyExitRecords.addAll(backup.emergencyExitRecords)
+        ownedGoodIds.clear()
+        ownedGoodIds.addAll(backup.ownedGoodIds)
+        whitelistApps.clear()
+        whitelistApps.addAll(backup.whitelistApps)
+
+        todayFocusMinutes.value = backup.todayFocusMinutes
+        totalFocusMinutes.value = backup.totalFocusMinutes
+        coinBalance.value = backup.coinBalance
+        dailyGoalMinutes.value = backup.dailyGoalMinutes.coerceIn(1, 1440)
+        currentFocusDate.value = backup.currentFocusDate
+        currentStreakDays.value = backup.currentStreakDays
+        bestStreakDays.value = backup.bestStreakDays
+        lastGoalCompletedDate.value = backup.lastGoalCompletedDate
+        emergencyPassword.value = backup.emergencyPassword
+        rewardCoinsPerCycle.value = backup.rewardCoinsPerCycle.coerceIn(1, 100)
+        dailyGoalBonusCoins.value = backup.dailyGoalBonusCoins.coerceIn(0, 500)
+        streakBonusCoins.value = backup.streakBonusCoins.coerceIn(0, 200)
+        notificationsEnabled.value = backup.notificationsEnabled
+
+        saveAllData(context)
+        return true
     }
 }

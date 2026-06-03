@@ -47,6 +47,7 @@ fun HomeScreen(
     coinBalance: Int,
     ownedGoodCount: Int,
     exchangeRecordCount: Int,
+    emergencyExitCount: Int,
     whitelistCount: Int,
     lastRewardMessage: String,
     hasEmergencyPassword: Boolean,
@@ -61,6 +62,7 @@ fun HomeScreen(
     onOpenShop: () -> Unit,
     onOpenWhitelist: () -> Unit,
     onOpenAchievements: () -> Unit,
+    onOpenDataManagement: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val goalProgress = if (dailyGoalMinutes <= 0) {
@@ -132,6 +134,10 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text("兑换记录：$exchangeRecordCount 条", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text("紧急退出：$emergencyExitCount 次", fontSize = 18.sp, fontWeight = FontWeight.Bold)
 
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -217,6 +223,15 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("白名单管理")
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedButton(
+                onClick = onOpenDataManagement,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("数据管理")
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -356,6 +371,17 @@ fun AchievementScreen(
 
 @Composable
 fun AchievementCard(achievement: Achievement) {
+    val progressNumbers = Regex("\\d+").findAll(achievement.progressText).map { it.value.toFloat() }.toList()
+    val progressValue = if (achievement.unlocked) {
+        1f
+    } else if (progressNumbers.size >= 2) {
+        val current = progressNumbers[0]
+        val target = progressNumbers[1]
+        (current / target).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -392,6 +418,13 @@ fun AchievementCard(achievement: Achievement) {
             Spacer(modifier = Modifier.height(6.dp))
 
             Text("进度：${achievement.progressText}", fontSize = 14.sp)
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            LinearProgressIndicator(
+                progress = { progressValue },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -401,7 +434,10 @@ fun SettingsScreen(
     currentGoalMinutes: Int,
     currentPassword: String,
     rewardCoinsPerCycle: Int,
-    onSaveSettings: (Int, String, Int) -> Unit,
+    dailyGoalBonusCoins: Int,
+    streakBonusCoins: Int,
+    notificationsEnabled: Boolean,
+    onSaveSettings: (Int, String, Int, Int, Int, Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -409,6 +445,9 @@ fun SettingsScreen(
     val password = remember { mutableStateOf("") }
     val confirmPassword = remember { mutableStateOf("") }
     val rewardText = remember { mutableStateOf(rewardCoinsPerCycle.toString()) }
+    val dailyGoalBonusText = remember { mutableStateOf(dailyGoalBonusCoins.toString()) }
+    val streakBonusText = remember { mutableStateOf(streakBonusCoins.toString()) }
+    val notificationsOn = remember { mutableStateOf(notificationsEnabled) }
     val errorMessage = remember { mutableStateOf("") }
 
     Column(
@@ -433,6 +472,10 @@ fun SettingsScreen(
                 Text("紧急退出密码：${if (currentPassword.isBlank()) "未设置" else "已设置"}", fontSize = 16.sp)
                 Spacer(modifier = Modifier.height(6.dp))
                 Text("奖励规则：每完成 1 轮奖励 $rewardCoinsPerCycle 金币", fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text("目标奖励：$dailyGoalBonusCoins 金币；连续奖励：$streakBonusCoins 金币", fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text("完成通知：${if (notificationsEnabled) "已开启" else "已关闭"}", fontSize = 16.sp)
             }
         }
 
@@ -486,6 +529,50 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = dailyGoalBonusText.value,
+            onValueChange = { newValue ->
+                dailyGoalBonusText.value = newValue.filter { it.isDigit() }.take(3)
+                errorMessage.value = ""
+            },
+            label = { Text("每日目标达成奖励金币数") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = streakBonusText.value,
+            onValueChange = { newValue ->
+                streakBonusText.value = newValue.filter { it.isDigit() }.take(3)
+                errorMessage.value = ""
+            },
+            label = { Text("连续达标奖励金币数") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        if (notificationsOn.value) {
+            Button(
+                onClick = { notificationsOn.value = false },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("完成通知：已开启")
+            }
+        } else {
+            OutlinedButton(
+                onClick = { notificationsOn.value = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("完成通知：已关闭")
+            }
+        }
+
         Spacer(modifier = Modifier.height(24.dp))
 
         Text("紧急退出密码", fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -533,16 +620,27 @@ fun SettingsScreen(
             onClick = {
                 val newGoalMinutes = goalText.value.toIntOrNull() ?: 0
                 val newRewardCoins = rewardText.value.toIntOrNull() ?: 0
+                val newDailyGoalBonus = dailyGoalBonusText.value.toIntOrNull() ?: 0
+                val newStreakBonus = streakBonusText.value.toIntOrNull() ?: 0
                 val wantsToChangePassword = password.value.isNotBlank() || confirmPassword.value.isNotBlank()
 
                 when {
                     newGoalMinutes !in 1..600 -> errorMessage.value = "每日目标请输入 1 到 600 之间的分钟数"
                     newRewardCoins !in 1..100 -> errorMessage.value = "每轮奖励请输入 1 到 100 之间的金币数"
+                    newDailyGoalBonus !in 0..500 -> errorMessage.value = "每日目标奖励请输入 0 到 500 之间的金币数"
+                    newStreakBonus !in 0..200 -> errorMessage.value = "连续奖励请输入 0 到 200 之间的金币数"
                     wantsToChangePassword && password.value.length != 6 -> errorMessage.value = "密码必须是 6 位数字"
                     wantsToChangePassword && password.value != confirmPassword.value -> errorMessage.value = "两次输入的密码不一致"
                     else -> {
                         val passwordToSave = if (wantsToChangePassword) password.value else currentPassword
-                        onSaveSettings(newGoalMinutes, passwordToSave, newRewardCoins)
+                        onSaveSettings(
+                            newGoalMinutes,
+                            passwordToSave,
+                            newRewardCoins,
+                            newDailyGoalBonus,
+                            newStreakBonus,
+                            notificationsOn.value
+                        )
                     }
                 }
             },
@@ -754,6 +852,7 @@ fun SecurityScreen(
 fun StatsScreen(
     records: List<FocusRecord>,
     exchangeRecords: List<ExchangeRecord>,
+    emergencyExitRecords: List<EmergencyExitRecord>,
     totalFocusMinutes: Int,
     coinBalance: Int,
     onBack: () -> Unit,
@@ -775,11 +874,23 @@ fun StatsScreen(
     val filteredRecords = records.filter { isInSelectedRange(it.dateText) }
     val filteredMinutes = filteredRecords.sumOf { it.focusMinutes }
     val filteredCoins = filteredRecords.sumOf { it.rewardCoins }
+    val filteredExits = emergencyExitRecords.filter { isInSelectedRange(it.dateText) }
+    val totalEarnedCoins = records.sumOf { it.rewardCoins }
+    val totalSpentCoins = exchangeRecords.sumOf { it.costCoins }
+    val completionRate = if (records.isEmpty() && emergencyExitRecords.isEmpty()) {
+        0f
+    } else {
+        records.size.toFloat() / (records.size + emergencyExitRecords.size).toFloat()
+    }
     val lastSevenDays = (6 downTo 0).map { dateTextDaysBefore(it) }
     val lastSevenDayMinutes = lastSevenDays.map { day ->
         day to records.filter { it.dateText == day }.sumOf { it.focusMinutes }
     }
     val maxDayMinutes = lastSevenDayMinutes.maxOfOrNull { it.second } ?: 0
+    val lastSevenAverage = lastSevenDayMinutes.sumOf { it.second } / 7
+    val topPlanName = records.groupBy { it.planName }
+        .maxByOrNull { (_, planRecords) -> planRecords.sumOf { it.focusMinutes } }
+        ?.key ?: "暂无"
 
     LazyColumn(
         modifier = modifier
@@ -829,9 +940,19 @@ fun StatsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("获得金币：$filteredCoins 金币", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
+                    Text("完成率：${(completionRate * 100).toInt()}%", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("紧急退出：${filteredExits.size} 次", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text("当前余额：$coinBalance 金币", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("累计专注：$totalFocusMinutes 分钟", fontSize = 16.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("近 7 日均值：$lastSevenAverage 分钟 / 日", fontSize = 16.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("常用计划：$topPlanName", fontSize = 16.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("金币收支：收入 $totalEarnedCoins，兑换支出 $totalSpentCoins", fontSize = 16.sp)
                 }
             }
 
@@ -897,6 +1018,27 @@ fun StatsScreen(
         }
 
         item {
+            if (filteredExits.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text("紧急退出记录", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+        }
+
+        items(filteredExits.reversed().take(8)) { exitRecord ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text(exitRecord.planName, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(exitRecord.dateText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("已完成 ${exitRecord.completedCycles} 轮后退出：${exitRecord.reason}", fontSize = 14.sp)
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        item {
             if (exchangeRecords.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text("兑换概览", fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -940,13 +1082,120 @@ fun defaultWhitelistCandidates(): List<String> {
 }
 
 @Composable
+fun DataManagementScreen(
+    planCount: Int,
+    recordCount: Int,
+    exchangeRecordCount: Int,
+    emergencyExitCount: Int,
+    whitelistCount: Int,
+    coinBalance: Int,
+    message: String,
+    onGenerateBackup: () -> String,
+    onRestoreBackup: (String) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val backupText = remember { mutableStateOf("") }
+    val restoreText = remember { mutableStateOf("") }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp)
+    ) {
+        Text("数据管理", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text("当前数据", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("计划 $planCount 个，专注记录 $recordCount 条", fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text("兑换记录 $exchangeRecordCount 条，紧急退出 $emergencyExitCount 次", fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text("白名单 $whitelistCount 个，金币余额 $coinBalance", fontSize = 16.sp)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Button(
+            onClick = { backupText.value = onGenerateBackup() },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("生成备份文本")
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = backupText.value,
+            onValueChange = { backupText.value = it },
+            label = { Text("备份文本") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Text("恢复数据", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = restoreText.value,
+            onValueChange = { restoreText.value = it },
+            label = { Text("粘贴备份文本") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = { onRestoreBackup(restoreText.value) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("恢复备份")
+        }
+
+        if (message.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(message, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        OutlinedButton(
+            onClick = onBack,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("返回首页")
+        }
+    }
+}
+
+@Composable
 fun WhitelistScreen(
     selectedApps: List<String>,
+    installedAppNames: List<String>,
     onToggleApp: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val candidates = defaultWhitelistCandidates()
+    val searchText = remember { mutableStateOf("") }
+    val candidates = (defaultWhitelistCandidates() + installedAppNames).distinct()
+    val filteredCandidates = candidates.filter { appName ->
+        searchText.value.isBlank() || appName.contains(searchText.value, ignoreCase = true)
+    }
 
     Column(
         modifier = modifier
@@ -960,6 +1209,15 @@ fun WhitelistScreen(
         Text(
             text = "专注时段内，白名单应用可被允许使用。电话和短信默认保留。",
             fontSize = 16.sp
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = searchText.value,
+            onValueChange = { searchText.value = it.take(30) },
+            label = { Text("搜索应用") },
+            modifier = Modifier.fillMaxWidth()
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -981,7 +1239,7 @@ fun WhitelistScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         LazyColumn(modifier = Modifier.weight(1f)) {
-            items(candidates) { appName ->
+            items(filteredCandidates) { appName ->
                 WhitelistAppCard(
                     appName = appName,
                     isSelected = selectedApps.contains(appName),
@@ -1576,7 +1834,7 @@ fun FocusScreen(
     whitelistApps: List<String>,
     emergencyPassword: String,
     onFinish: (Int) -> Unit,
-    onEmergencyExit: () -> Unit,
+    onEmergencyExit: (Int, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isFocusStage = remember { mutableStateOf(true) }
@@ -1621,6 +1879,13 @@ fun FocusScreen(
         listOf("电话", "短信")
     } else {
         whitelistApps
+    }
+    fun emergencyExit() {
+        val completedCycles = when {
+            isFocusStage.value -> currentCycle.value - 1
+            else -> currentCycle.value
+        }.coerceAtLeast(0)
+        onEmergencyExit(completedCycles, "用户主动触发紧急退出")
     }
 
     Column(
@@ -1723,7 +1988,7 @@ fun FocusScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Button(
-                            onClick = onEmergencyExit,
+                            onClick = { emergencyExit() },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("确认退出")
@@ -1749,7 +2014,7 @@ fun FocusScreen(
                         Button(
                             onClick = {
                                 if (inputPassword.value == emergencyPassword) {
-                                    onEmergencyExit()
+                                    emergencyExit()
                                 } else {
                                     errorMessage.value = "密码错误，不能退出"
                                 }

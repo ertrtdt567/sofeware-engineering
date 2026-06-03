@@ -10,4 +10,5 @@ object AppPage {
     const val Shop = "shop"
     const val Whitelist = "whitelist"
     const val Achievements = "achievements"
+    const val DataManagement = "dataManagement"
 }
