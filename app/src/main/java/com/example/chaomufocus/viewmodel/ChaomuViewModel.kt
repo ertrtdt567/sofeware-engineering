@@ -10,12 +10,14 @@ class ChaomuViewModel : ViewModel() {
     val records = mutableStateListOf<FocusRecord>()
     val exchangeRecords = mutableStateListOf<ExchangeRecord>()
     val emergencyExitRecords = mutableStateListOf<EmergencyExitRecord>()
+    val pauseRecords = mutableStateListOf<PauseRecord>()
     val ownedGoodIds = mutableStateListOf<Int>()
     val whitelistApps = mutableStateListOf<String>()
 
     val currentPage = mutableStateOf(AppPage.Home)
     val runningPlan = mutableStateOf<Plan?>(null)
     val editingPlan = mutableStateOf<Plan?>(null)
+    val focusSessionState = mutableStateOf<FocusSessionState?>(null)
 
     val todayFocusMinutes = mutableStateOf(0)
     val totalFocusMinutes = mutableStateOf(0)
@@ -35,6 +37,10 @@ class ChaomuViewModel : ViewModel() {
     val notificationsEnabled = mutableStateOf(false)
     val alarmReminderEnabled = mutableStateOf(false)
     val pauseOnLeaveEnabled = mutableStateOf(true)
+    val alarmSoundEnabled = mutableStateOf(true)
+    val alarmVibrationEnabled = mutableStateOf(true)
+    val alarmDurationSeconds = mutableStateOf(30)
+    val themeMode = mutableStateOf(ThemeMode.FollowSystem)
 
     fun saveAllData(context: Context) {
         saveAppData(
@@ -43,6 +49,8 @@ class ChaomuViewModel : ViewModel() {
             records = records,
             exchangeRecords = exchangeRecords,
             emergencyExitRecords = emergencyExitRecords,
+            pauseRecords = pauseRecords,
+            focusSessionState = focusSessionState.value,
             ownedGoodIds = ownedGoodIds,
             whitelistApps = whitelistApps,
             todayFocusMinutes = todayFocusMinutes.value,
@@ -59,7 +67,11 @@ class ChaomuViewModel : ViewModel() {
             streakBonusCoins = streakBonusCoins.value,
             notificationsEnabled = notificationsEnabled.value,
             alarmReminderEnabled = alarmReminderEnabled.value,
-            pauseOnLeaveEnabled = pauseOnLeaveEnabled.value
+            pauseOnLeaveEnabled = pauseOnLeaveEnabled.value,
+            alarmSoundEnabled = alarmSoundEnabled.value,
+            alarmVibrationEnabled = alarmVibrationEnabled.value,
+            alarmDurationSeconds = alarmDurationSeconds.value,
+            themeMode = themeMode.value
         )
     }
 
@@ -77,6 +89,9 @@ class ChaomuViewModel : ViewModel() {
 
         emergencyExitRecords.clear()
         emergencyExitRecords.addAll(loadEmergencyExitRecords(context))
+
+        pauseRecords.clear()
+        pauseRecords.addAll(loadPauseRecords(context))
 
         ownedGoodIds.clear()
         ownedGoodIds.addAll(loadOwnedGoodIds(context))
@@ -104,6 +119,21 @@ class ChaomuViewModel : ViewModel() {
         notificationsEnabled.value = preferences.getBoolean("notificationsEnabled", false)
         alarmReminderEnabled.value = preferences.getBoolean("alarmReminderEnabled", false)
         pauseOnLeaveEnabled.value = preferences.getBoolean("pauseOnLeaveEnabled", true)
+        alarmSoundEnabled.value = preferences.getBoolean("alarmSoundEnabled", true)
+        alarmVibrationEnabled.value = preferences.getBoolean("alarmVibrationEnabled", true)
+        alarmDurationSeconds.value = preferences.getInt("alarmDurationSeconds", 30).coerceIn(15, 60)
+        themeMode.value = ThemeMode.normalize(preferences.getString("themeMode", ThemeMode.FollowSystem))
+
+        val loadedFocusSessionState = loadFocusSessionState(context)
+        val normalizedFocusSessionState = loadedFocusSessionState?.let { session ->
+            advanceFocusSessionState(session, System.currentTimeMillis()).session
+        }
+        val shouldSaveNormalizedSession = loadedFocusSessionState != normalizedFocusSessionState
+        focusSessionState.value = normalizedFocusSessionState
+        focusSessionState.value?.let { session ->
+            runningPlan.value = session.toPlan()
+            currentPage.value = AppPage.Focus
+        }
 
         val daysAfterLastGoal = daysBetweenDateText(lastGoalCompletedDate.value, todayDate)
         val shouldResetBrokenStreak = daysAfterLastGoal != null && daysAfterLastGoal > 1
@@ -111,7 +141,7 @@ class ChaomuViewModel : ViewModel() {
             currentStreakDays.value = 0
         }
 
-        var shouldSaveAfterLoading = savedDate == null || savedDate != todayDate || shouldResetBrokenStreak
+        var shouldSaveAfterLoading = savedDate == null || savedDate != todayDate || shouldResetBrokenStreak || shouldSaveNormalizedSession
         if (
             dailyGoalMinutes.value > 0 &&
             todayFocusMinutes.value >= dailyGoalMinutes.value &&
@@ -139,6 +169,8 @@ class ChaomuViewModel : ViewModel() {
             records = records,
             exchangeRecords = exchangeRecords,
             emergencyExitRecords = emergencyExitRecords,
+            pauseRecords = pauseRecords,
+            focusSessionState = focusSessionState.value,
             ownedGoodIds = ownedGoodIds,
             whitelistApps = whitelistApps,
             todayFocusMinutes = todayFocusMinutes.value,
@@ -155,7 +187,11 @@ class ChaomuViewModel : ViewModel() {
             streakBonusCoins = streakBonusCoins.value,
             notificationsEnabled = notificationsEnabled.value,
             alarmReminderEnabled = alarmReminderEnabled.value,
-            pauseOnLeaveEnabled = pauseOnLeaveEnabled.value
+            pauseOnLeaveEnabled = pauseOnLeaveEnabled.value,
+            alarmSoundEnabled = alarmSoundEnabled.value,
+            alarmVibrationEnabled = alarmVibrationEnabled.value,
+            alarmDurationSeconds = alarmDurationSeconds.value,
+            themeMode = themeMode.value
         )
     }
 
@@ -170,6 +206,8 @@ class ChaomuViewModel : ViewModel() {
         exchangeRecords.addAll(backup.exchangeRecords)
         emergencyExitRecords.clear()
         emergencyExitRecords.addAll(backup.emergencyExitRecords)
+        pauseRecords.clear()
+        pauseRecords.addAll(backup.pauseRecords)
         ownedGoodIds.clear()
         ownedGoodIds.addAll(backup.ownedGoodIds)
         whitelistApps.clear()
@@ -190,8 +228,147 @@ class ChaomuViewModel : ViewModel() {
         notificationsEnabled.value = backup.notificationsEnabled
         alarmReminderEnabled.value = backup.alarmReminderEnabled
         pauseOnLeaveEnabled.value = backup.pauseOnLeaveEnabled
+        alarmSoundEnabled.value = backup.alarmSoundEnabled
+        alarmVibrationEnabled.value = backup.alarmVibrationEnabled
+        alarmDurationSeconds.value = backup.alarmDurationSeconds.coerceIn(15, 60)
+        themeMode.value = ThemeMode.normalize(backup.themeMode)
+        focusSessionState.value = backup.focusSessionState
+        runningPlan.value = backup.focusSessionState?.toPlan()
+        if (backup.focusSessionState != null) {
+            currentPage.value = AppPage.Focus
+        }
 
         saveAllData(context)
         return true
+    }
+
+    fun startFocusSession(context: Context, plan: Plan) {
+        val now = System.currentTimeMillis()
+        focusSessionState.value = FocusSessionState(
+            planId = plan.id,
+            planName = plan.name,
+            focusMinutes = plan.focusMinutes,
+            restMinutes = plan.restMinutes,
+            cycleCount = plan.cycleCount,
+            currentCycle = 1,
+            stage = FocusSessionStage.Focus,
+            remainingSeconds = plan.focusMinutes * 60,
+            isPaused = false,
+            pauseReason = "",
+            lastUpdatedEpochMillis = now,
+            leavePausedAtEpochMillis = 0L
+        )
+        runningPlan.value = plan
+        currentPage.value = AppPage.Focus
+        saveAllData(context)
+    }
+
+    fun advanceCurrentFocusSession(context: Context): FocusStageEvent? {
+        val session = focusSessionState.value ?: return null
+        val result = advanceFocusSessionState(session, System.currentTimeMillis())
+        if (result.session != session) {
+            focusSessionState.value = result.session
+            runningPlan.value = result.session.toPlan()
+            saveAllData(context)
+        }
+        return result.event
+    }
+
+    fun beginRest(context: Context) {
+        val session = focusSessionState.value ?: return
+        if (session.stage != FocusSessionStage.WaitingRest) return
+        updateSession(
+            context,
+            session.copy(
+                stage = FocusSessionStage.Rest,
+                remainingSeconds = session.restMinutes * 60,
+                isPaused = false,
+                pauseReason = "",
+                lastUpdatedEpochMillis = System.currentTimeMillis(),
+                leavePausedAtEpochMillis = 0L
+            )
+        )
+    }
+
+    fun beginNextCycle(context: Context) {
+        val session = focusSessionState.value ?: return
+        if (session.stage != FocusSessionStage.WaitingNext) return
+        updateSession(
+            context,
+            session.copy(
+                currentCycle = (session.currentCycle + 1).coerceAtMost(session.cycleCount),
+                stage = FocusSessionStage.Focus,
+                remainingSeconds = session.focusMinutes * 60,
+                isPaused = false,
+                pauseReason = "",
+                lastUpdatedEpochMillis = System.currentTimeMillis(),
+                leavePausedAtEpochMillis = 0L
+            )
+        )
+    }
+
+    fun pauseFocusSession(context: Context, reason: String) {
+        val session = focusSessionState.value ?: return
+        if (session.isPaused || session.stage !in listOf(FocusSessionStage.Focus, FocusSessionStage.Rest)) return
+        val now = System.currentTimeMillis()
+        updateSession(
+            context,
+            session.copy(
+                isPaused = true,
+                pauseReason = reason,
+                lastUpdatedEpochMillis = now,
+                leavePausedAtEpochMillis = if (reason == LeavePauseReason) now else 0L
+            )
+        )
+    }
+
+    fun resumeFocusSession(context: Context) {
+        val session = focusSessionState.value ?: return
+        if (!session.isPaused || session.stage !in listOf(FocusSessionStage.Focus, FocusSessionStage.Rest)) return
+        val now = System.currentTimeMillis()
+        val durationSeconds = ((now - session.lastUpdatedEpochMillis) / 1000L).coerceAtLeast(0L).toInt()
+        if (session.pauseReason == ManualPauseReason || session.pauseReason == LeavePauseReason) {
+            pauseRecords.add(
+                PauseRecord(
+                    id = (pauseRecords.maxOfOrNull { it.id } ?: 0) + 1,
+                    dateText = currentDateText(),
+                    planName = session.planName,
+                    reason = session.pauseReason,
+                    pausedAtEpochMillis = session.lastUpdatedEpochMillis,
+                    resumedAtEpochMillis = now,
+                    durationSeconds = durationSeconds
+                )
+            )
+        }
+        updateSession(
+            context,
+            session.copy(
+                isPaused = false,
+                pauseReason = "",
+                lastUpdatedEpochMillis = now,
+                leavePausedAtEpochMillis = 0L
+            )
+        )
+    }
+
+    fun clearFocusSession(context: Context) {
+        focusSessionState.value = null
+        runningPlan.value = null
+        saveAllData(context)
+    }
+
+    private fun updateSession(context: Context, session: FocusSessionState) {
+        focusSessionState.value = session
+        runningPlan.value = session.toPlan()
+        saveAllData(context)
+    }
+
+    private fun FocusSessionState.toPlan(): Plan {
+        return Plan(planId, planName, focusMinutes, restMinutes, cycleCount)
+    }
+
+    companion object {
+        const val ManualPauseReason = "手动暂停"
+        const val LeavePauseReason = "离开应用"
     }
 }

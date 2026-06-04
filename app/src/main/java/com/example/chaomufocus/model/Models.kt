@@ -46,6 +46,63 @@ data class EmergencyExitRecord(
     val reason: String
 )
 
+object FocusSessionStage {
+    const val Focus = "focus"
+    const val Rest = "rest"
+    const val WaitingRest = "waitingRest"
+    const val WaitingNext = "waitingNext"
+    const val WaitingComplete = "waitingComplete"
+}
+
+object ThemeMode {
+    const val FollowSystem = "system"
+    const val Light = "light"
+    const val Dark = "dark"
+
+    fun normalize(value: String?): String {
+        return when (value) {
+            Light -> Light
+            Dark -> Dark
+            else -> FollowSystem
+        }
+    }
+}
+
+data class FocusSessionState(
+    val planId: Int,
+    val planName: String,
+    val focusMinutes: Int,
+    val restMinutes: Int,
+    val cycleCount: Int,
+    val currentCycle: Int,
+    val stage: String,
+    val remainingSeconds: Int,
+    val isPaused: Boolean,
+    val pauseReason: String,
+    val lastUpdatedEpochMillis: Long,
+    val leavePausedAtEpochMillis: Long
+)
+
+data class FocusStageEvent(
+    val title: String,
+    val content: String
+)
+
+data class FocusSessionAdvanceResult(
+    val session: FocusSessionState,
+    val event: FocusStageEvent?
+)
+
+data class PauseRecord(
+    val id: Int,
+    val dateText: String,
+    val planName: String,
+    val reason: String,
+    val pausedAtEpochMillis: Long,
+    val resumedAtEpochMillis: Long,
+    val durationSeconds: Int
+)
+
 data class Achievement(
     val title: String,
     val description: String,
@@ -58,6 +115,8 @@ data class ChaomuBackupData(
     val records: List<FocusRecord>,
     val exchangeRecords: List<ExchangeRecord>,
     val emergencyExitRecords: List<EmergencyExitRecord>,
+    val pauseRecords: List<PauseRecord>,
+    val focusSessionState: FocusSessionState?,
     val ownedGoodIds: List<Int>,
     val whitelistApps: List<String>,
     val todayFocusMinutes: Int,
@@ -74,6 +133,10 @@ data class ChaomuBackupData(
     val streakBonusCoins: Int,
     val notificationsEnabled: Boolean,
     val alarmReminderEnabled: Boolean,
-    val pauseOnLeaveEnabled: Boolean
+    val pauseOnLeaveEnabled: Boolean,
+    val alarmSoundEnabled: Boolean,
+    val alarmVibrationEnabled: Boolean,
+    val alarmDurationSeconds: Int,
+    val themeMode: String
 )
 

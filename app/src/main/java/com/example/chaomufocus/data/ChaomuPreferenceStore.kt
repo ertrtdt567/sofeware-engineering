@@ -9,6 +9,8 @@ private object PreferenceKeys {
     const val Records = "records"
     const val ExchangeRecords = "exchangeRecords"
     const val EmergencyExitRecords = "emergencyExitRecords"
+    const val PauseRecords = "pauseRecords"
+    const val FocusSessionState = "focusSessionState"
     const val OwnedGoodIds = "ownedGoodIds"
     const val WhitelistApps = "whitelistApps"
     const val TodayFocusMinutes = "todayFocusMinutes"
@@ -26,9 +28,13 @@ private object PreferenceKeys {
     const val NotificationsEnabled = "notificationsEnabled"
     const val AlarmReminderEnabled = "alarmReminderEnabled"
     const val PauseOnLeaveEnabled = "pauseOnLeaveEnabled"
+    const val AlarmSoundEnabled = "alarmSoundEnabled"
+    const val AlarmVibrationEnabled = "alarmVibrationEnabled"
+    const val AlarmDurationSeconds = "alarmDurationSeconds"
+    const val ThemeMode = "themeMode"
 }
 
-const val CurrentDataVersion = 2
+const val CurrentDataVersion = 4
 
 fun saveAppData(
     context: Context,
@@ -36,6 +42,8 @@ fun saveAppData(
     records: List<FocusRecord>,
     exchangeRecords: List<ExchangeRecord>,
     emergencyExitRecords: List<EmergencyExitRecord>,
+    pauseRecords: List<PauseRecord>,
+    focusSessionState: FocusSessionState?,
     ownedGoodIds: List<Int>,
     whitelistApps: List<String>,
     todayFocusMinutes: Int,
@@ -52,7 +60,11 @@ fun saveAppData(
     streakBonusCoins: Int,
     notificationsEnabled: Boolean,
     alarmReminderEnabled: Boolean,
-    pauseOnLeaveEnabled: Boolean
+    pauseOnLeaveEnabled: Boolean,
+    alarmSoundEnabled: Boolean,
+    alarmVibrationEnabled: Boolean,
+    alarmDurationSeconds: Int,
+    themeMode: String
 ) {
     context.getSharedPreferences(PreferenceKeys.StoreName, Context.MODE_PRIVATE)
         .edit()
@@ -61,6 +73,8 @@ fun saveAppData(
         .putString(PreferenceKeys.Records, encodeFocusRecords(records))
         .putString(PreferenceKeys.ExchangeRecords, encodeExchangeRecords(exchangeRecords))
         .putString(PreferenceKeys.EmergencyExitRecords, encodeEmergencyExitRecords(emergencyExitRecords))
+        .putString(PreferenceKeys.PauseRecords, encodePauseRecords(pauseRecords))
+        .putString(PreferenceKeys.FocusSessionState, encodeFocusSessionState(focusSessionState))
         .putString(PreferenceKeys.OwnedGoodIds, encodeIntList(ownedGoodIds))
         .putString(PreferenceKeys.WhitelistApps, encodeStringList(whitelistApps))
         .putInt(PreferenceKeys.TodayFocusMinutes, todayFocusMinutes)
@@ -78,6 +92,10 @@ fun saveAppData(
         .putBoolean(PreferenceKeys.NotificationsEnabled, notificationsEnabled)
         .putBoolean(PreferenceKeys.AlarmReminderEnabled, alarmReminderEnabled)
         .putBoolean(PreferenceKeys.PauseOnLeaveEnabled, pauseOnLeaveEnabled)
+        .putBoolean(PreferenceKeys.AlarmSoundEnabled, alarmSoundEnabled)
+        .putBoolean(PreferenceKeys.AlarmVibrationEnabled, alarmVibrationEnabled)
+        .putInt(PreferenceKeys.AlarmDurationSeconds, alarmDurationSeconds.coerceIn(15, 60))
+        .putString(PreferenceKeys.ThemeMode, ThemeMode.normalize(themeMode))
         .apply()
 }
 
@@ -156,6 +174,18 @@ fun loadEmergencyExitRecords(context: Context): List<EmergencyExitRecord> {
     return result.value
 }
 
+fun loadPauseRecords(context: Context): List<PauseRecord> {
+    val preferences = context.getSharedPreferences(PreferenceKeys.StoreName, Context.MODE_PRIVATE)
+    val pauseRecordText = preferences.getString(PreferenceKeys.PauseRecords, "") ?: ""
+    return decodePauseRecordsWithFormat(pauseRecordText).value
+}
+
+fun loadFocusSessionState(context: Context): FocusSessionState? {
+    val preferences = context.getSharedPreferences(PreferenceKeys.StoreName, Context.MODE_PRIVATE)
+    val sessionText = preferences.getString(PreferenceKeys.FocusSessionState, "") ?: ""
+    return decodeFocusSessionState(sessionText)
+}
+
 fun loadWhitelistApps(context: Context): List<String> {
     val preferences = context.getSharedPreferences(PreferenceKeys.StoreName, Context.MODE_PRIVATE)
     val whitelistText = preferences.getString(PreferenceKeys.WhitelistApps, "") ?: ""
@@ -181,6 +211,8 @@ fun buildBackupJson(
     records: List<FocusRecord>,
     exchangeRecords: List<ExchangeRecord>,
     emergencyExitRecords: List<EmergencyExitRecord>,
+    pauseRecords: List<PauseRecord>,
+    focusSessionState: FocusSessionState?,
     ownedGoodIds: List<Int>,
     whitelistApps: List<String>,
     todayFocusMinutes: Int,
@@ -197,7 +229,11 @@ fun buildBackupJson(
     streakBonusCoins: Int,
     notificationsEnabled: Boolean,
     alarmReminderEnabled: Boolean,
-    pauseOnLeaveEnabled: Boolean
+    pauseOnLeaveEnabled: Boolean,
+    alarmSoundEnabled: Boolean,
+    alarmVibrationEnabled: Boolean,
+    alarmDurationSeconds: Int,
+    themeMode: String
 ): String {
     return buildObjectJson(
         "dataVersion" to CurrentDataVersion.toString(),
@@ -205,6 +241,8 @@ fun buildBackupJson(
         "records" to encodeFocusRecords(records),
         "exchangeRecords" to encodeExchangeRecords(exchangeRecords),
         "emergencyExitRecords" to encodeEmergencyExitRecords(emergencyExitRecords),
+        "pauseRecords" to encodePauseRecords(pauseRecords),
+        "focusSessionState" to encodeFocusSessionState(focusSessionState),
         "ownedGoodIds" to encodeIntList(ownedGoodIds),
         "whitelistApps" to encodeStringList(whitelistApps),
         "todayFocusMinutes" to todayFocusMinutes.toString(),
@@ -221,7 +259,11 @@ fun buildBackupJson(
         "streakBonusCoins" to streakBonusCoins.toString(),
         "notificationsEnabled" to notificationsEnabled.toString(),
         "alarmReminderEnabled" to alarmReminderEnabled.toString(),
-        "pauseOnLeaveEnabled" to pauseOnLeaveEnabled.toString()
+        "pauseOnLeaveEnabled" to pauseOnLeaveEnabled.toString(),
+        "alarmSoundEnabled" to alarmSoundEnabled.toString(),
+        "alarmVibrationEnabled" to alarmVibrationEnabled.toString(),
+        "alarmDurationSeconds" to alarmDurationSeconds.coerceIn(15, 60).toString(),
+        "themeMode" to quoteJson(ThemeMode.normalize(themeMode))
     )
 }
 
@@ -235,6 +277,8 @@ fun parseBackupJson(text: String): ChaomuBackupData? {
         records = fields["records"]?.let(::decodeFocusRecordsJson) ?: emptyList(),
         exchangeRecords = fields["exchangeRecords"]?.let(::decodeExchangeRecordsJson) ?: emptyList(),
         emergencyExitRecords = fields["emergencyExitRecords"]?.let(::decodeEmergencyExitRecordsJson) ?: emptyList(),
+        pauseRecords = fields["pauseRecords"]?.let(::decodePauseRecordsJson) ?: emptyList(),
+        focusSessionState = fields["focusSessionState"]?.let(::decodeFocusSessionState),
         ownedGoodIds = fields["ownedGoodIds"]?.let { parseJsonArray(it).mapNotNull { value -> value.toIntOrNull() } } ?: emptyList(),
         whitelistApps = fields["whitelistApps"]?.let { parseJsonArray(it).map(::unquoteJson) } ?: listOf("电话", "短信"),
         todayFocusMinutes = fields["todayFocusMinutes"]?.toIntOrNull() ?: 0,
@@ -251,7 +295,11 @@ fun parseBackupJson(text: String): ChaomuBackupData? {
         streakBonusCoins = fields["streakBonusCoins"]?.toIntOrNull() ?: 5,
         notificationsEnabled = fields["notificationsEnabled"]?.toBooleanStrictOrNull() ?: false,
         alarmReminderEnabled = fields["alarmReminderEnabled"]?.toBooleanStrictOrNull() ?: false,
-        pauseOnLeaveEnabled = fields["pauseOnLeaveEnabled"]?.toBooleanStrictOrNull() ?: true
+        pauseOnLeaveEnabled = fields["pauseOnLeaveEnabled"]?.toBooleanStrictOrNull() ?: true,
+        alarmSoundEnabled = fields["alarmSoundEnabled"]?.toBooleanStrictOrNull() ?: true,
+        alarmVibrationEnabled = fields["alarmVibrationEnabled"]?.toBooleanStrictOrNull() ?: true,
+        alarmDurationSeconds = fields["alarmDurationSeconds"]?.toIntOrNull()?.coerceIn(15, 60) ?: 30,
+        themeMode = ThemeMode.normalize(fields["themeMode"]?.let(::unquoteJson))
     )
 }
 
@@ -339,6 +387,92 @@ fun decodeEmergencyExitRecordsWithFormat(text: String): DecodeResult<List<Emerge
     return DecodeResult(decodeLegacyEmergencyExitRecords(text), wasLegacy = true)
 }
 
+fun encodePauseRecords(records: List<PauseRecord>): String {
+    return buildArrayJson(
+        records.map { record ->
+            buildObjectJson(
+                "id" to record.id.toString(),
+                "dateText" to quoteJson(record.dateText),
+                "planName" to quoteJson(record.planName),
+                "reason" to quoteJson(record.reason),
+                "pausedAtEpochMillis" to record.pausedAtEpochMillis.toString(),
+                "resumedAtEpochMillis" to record.resumedAtEpochMillis.toString(),
+                "durationSeconds" to record.durationSeconds.toString()
+            )
+        }
+    )
+}
+
+fun decodePauseRecordsWithFormat(text: String): DecodeResult<List<PauseRecord>> {
+    if (text.isBlank()) return DecodeResult(emptyList(), wasLegacy = false)
+    if (looksLikeJson(text)) return DecodeResult(decodePauseRecordsJson(text), wasLegacy = false)
+    return DecodeResult(emptyList(), wasLegacy = true)
+}
+
+fun encodeFocusSessionState(session: FocusSessionState?): String {
+    if (session == null) return "null"
+    return buildObjectJson(
+        "planId" to session.planId.toString(),
+        "planName" to quoteJson(session.planName),
+        "focusMinutes" to session.focusMinutes.toString(),
+        "restMinutes" to session.restMinutes.toString(),
+        "cycleCount" to session.cycleCount.toString(),
+        "currentCycle" to session.currentCycle.toString(),
+        "stage" to quoteJson(session.stage),
+        "remainingSeconds" to session.remainingSeconds.toString(),
+        "isPaused" to session.isPaused.toString(),
+        "pauseReason" to quoteJson(session.pauseReason),
+        "lastUpdatedEpochMillis" to session.lastUpdatedEpochMillis.toString(),
+        "leavePausedAtEpochMillis" to session.leavePausedAtEpochMillis.toString()
+    )
+}
+
+fun decodeFocusSessionState(text: String): FocusSessionState? {
+    if (text.isBlank() || text.trim() == "null" || !looksLikeJson(text)) return null
+    val fields = parseJsonObject(text)
+    val planId = fields["planId"]?.toIntOrNull()
+    val planName = fields["planName"]?.let(::unquoteJson)
+    val focusMinutes = fields["focusMinutes"]?.toIntOrNull()
+    val restMinutes = fields["restMinutes"]?.toIntOrNull()
+    val cycleCount = fields["cycleCount"]?.toIntOrNull()
+    val currentCycle = fields["currentCycle"]?.toIntOrNull()
+    val stage = fields["stage"]?.let(::unquoteJson)
+    val remainingSeconds = fields["remainingSeconds"]?.toIntOrNull()
+    val isPaused = fields["isPaused"]?.toBooleanStrictOrNull()
+    val pauseReason = fields["pauseReason"]?.let(::unquoteJson)
+    val lastUpdatedEpochMillis = fields["lastUpdatedEpochMillis"]?.toLongOrNull()
+    val leavePausedAtEpochMillis = fields["leavePausedAtEpochMillis"]?.toLongOrNull() ?: 0L
+
+    return if (
+        planId != null &&
+        planName != null &&
+        focusMinutes != null &&
+        restMinutes != null &&
+        cycleCount != null &&
+        currentCycle != null &&
+        stage != null &&
+        remainingSeconds != null &&
+        isPaused != null &&
+        pauseReason != null &&
+        lastUpdatedEpochMillis != null
+    ) {
+        FocusSessionState(
+            planId = planId,
+            planName = planName,
+            focusMinutes = focusMinutes,
+            restMinutes = restMinutes,
+            cycleCount = cycleCount,
+            currentCycle = currentCycle.coerceIn(1, cycleCount.coerceAtLeast(1)),
+            stage = stage,
+            remainingSeconds = remainingSeconds.coerceAtLeast(0),
+            isPaused = isPaused,
+            pauseReason = pauseReason,
+            lastUpdatedEpochMillis = lastUpdatedEpochMillis,
+            leavePausedAtEpochMillis = leavePausedAtEpochMillis
+        )
+    } else null
+}
+
 fun encodeIntList(values: List<Int>): String {
     return buildArrayJson(values.map { it.toString() })
 }
@@ -414,6 +548,31 @@ private fun decodeEmergencyExitRecordsJson(text: String): List<EmergencyExitReco
 
         if (id != null && dateText != null && planName != null && completedCycles != null && reason != null) {
             EmergencyExitRecord(id, dateText, planName, completedCycles, reason)
+        } else null
+    }
+}
+
+private fun decodePauseRecordsJson(text: String): List<PauseRecord> {
+    return parseJsonArray(text).mapNotNull { item ->
+        val fields = parseJsonObject(item)
+        val id = fields["id"]?.toIntOrNull()
+        val dateText = fields["dateText"]?.let(::unquoteJson)
+        val planName = fields["planName"]?.let(::unquoteJson)
+        val reason = fields["reason"]?.let(::unquoteJson)
+        val pausedAtEpochMillis = fields["pausedAtEpochMillis"]?.toLongOrNull()
+        val resumedAtEpochMillis = fields["resumedAtEpochMillis"]?.toLongOrNull()
+        val durationSeconds = fields["durationSeconds"]?.toIntOrNull()
+
+        if (
+            id != null &&
+            dateText != null &&
+            planName != null &&
+            reason != null &&
+            pausedAtEpochMillis != null &&
+            resumedAtEpochMillis != null &&
+            durationSeconds != null
+        ) {
+            PauseRecord(id, dateText, planName, reason, pausedAtEpochMillis, resumedAtEpochMillis, durationSeconds)
         } else null
     }
 }

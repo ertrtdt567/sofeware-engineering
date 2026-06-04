@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -178,14 +179,14 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedButton(
+                HomeActionButton(
                     onClick = onOpenStats,
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("查看统计")
                 }
 
-                OutlinedButton(
+                HomeActionButton(
                     onClick = onOpenSettings,
                     modifier = Modifier.weight(1f)
                 ) {
@@ -195,7 +196,7 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            OutlinedButton(
+            HomeActionButton(
                 onClick = onOpenTemplates,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -204,7 +205,7 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            OutlinedButton(
+            HomeActionButton(
                 onClick = onOpenAchievements,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -213,7 +214,7 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            OutlinedButton(
+            HomeActionButton(
                 onClick = onOpenShop,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -222,7 +223,7 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            OutlinedButton(
+            HomeActionButton(
                 onClick = onOpenWhitelist,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -231,7 +232,7 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            OutlinedButton(
+            HomeActionButton(
                 onClick = onOpenDataManagement,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -276,7 +277,7 @@ fun HomeScreen(
         item {
             Spacer(modifier = Modifier.height(12.dp))
 
-            Button(
+            HomeActionButton(
                 onClick = onCreatePlan,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -285,6 +286,36 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+}
+
+@Composable
+private fun HomeActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.86f),
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        ),
+        elevation = ButtonDefaults.buttonElevation(
+            defaultElevation = 0.dp,
+            pressedElevation = 1.dp
+        )
+    ) {
+        content()
+    }
+}
+
+private fun themeModeLabel(themeMode: String): String {
+    return when (ThemeMode.normalize(themeMode)) {
+        ThemeMode.Light -> "浅色"
+        ThemeMode.Dark -> "深色"
+        else -> "跟随系统"
     }
 }
 
@@ -443,7 +474,11 @@ fun SettingsScreen(
     notificationsEnabled: Boolean,
     alarmReminderEnabled: Boolean,
     pauseOnLeaveEnabled: Boolean,
-    onSaveSettings: (Int, String, Int, Int, Int, Boolean, Boolean, Boolean) -> Unit,
+    alarmSoundEnabled: Boolean,
+    alarmVibrationEnabled: Boolean,
+    alarmDurationSeconds: Int,
+    themeMode: String,
+    onSaveSettings: (Int, String, Int, Int, Int, Boolean, Boolean, Boolean, Boolean, Boolean, Int, String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -456,6 +491,10 @@ fun SettingsScreen(
     val notificationsOn = remember { mutableStateOf(notificationsEnabled) }
     val alarmReminderOn = remember { mutableStateOf(alarmReminderEnabled) }
     val pauseOnLeaveOn = remember { mutableStateOf(pauseOnLeaveEnabled) }
+    val alarmSoundOn = remember { mutableStateOf(alarmSoundEnabled) }
+    val alarmVibrationOn = remember { mutableStateOf(alarmVibrationEnabled) }
+    val alarmDurationText = remember { mutableStateOf(alarmDurationSeconds.coerceIn(15, 60).toString()) }
+    val selectedThemeMode = remember { mutableStateOf(ThemeMode.normalize(themeMode)) }
     val errorMessage = remember { mutableStateOf("") }
 
     Column(
@@ -487,7 +526,54 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text("闹钟提醒：${if (alarmReminderEnabled) "已开启" else "已关闭"}", fontSize = 16.sp)
                 Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    "闹钟反馈：声音${if (alarmSoundEnabled) "开" else "关"}，震动${if (alarmVibrationEnabled) "开" else "关"}，$alarmDurationSeconds 秒",
+                    fontSize = 16.sp
+                )
+                Spacer(modifier = Modifier.height(6.dp))
                 Text("离开应用暂停：${if (pauseOnLeaveEnabled) "已开启" else "已关闭"}", fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text("主题模式：${themeModeLabel(themeMode)}", fontSize = 16.sp)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Text("外观主题", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                ThemeMode.FollowSystem to "跟随系统",
+                ThemeMode.Light to "浅色",
+                ThemeMode.Dark to "深色"
+            ).forEach { (mode, label) ->
+                if (selectedThemeMode.value == mode) {
+                    Button(
+                        onClick = { selectedThemeMode.value = mode },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    ) {
+                        Text(label)
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { selectedThemeMode.value = mode },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Text(label)
+                    }
+                }
             }
         }
 
@@ -605,6 +691,74 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (alarmSoundOn.value) {
+                Button(
+                    onClick = { alarmSoundOn.value = false },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("声音：开")
+                }
+            } else {
+                OutlinedButton(
+                    onClick = { alarmSoundOn.value = true },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("声音：关")
+                }
+            }
+
+            if (alarmVibrationOn.value) {
+                Button(
+                    onClick = { alarmVibrationOn.value = false },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("震动：开")
+                }
+            } else {
+                OutlinedButton(
+                    onClick = { alarmVibrationOn.value = true },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("震动：关")
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text("闹钟响铃时长", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("15", "30", "60").forEach { option ->
+                if (alarmDurationText.value == option) {
+                    Button(
+                        onClick = { alarmDurationText.value = option },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("${option}秒")
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { alarmDurationText.value = option },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("${option}秒")
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         if (pauseOnLeaveOn.value) {
             Button(
                 onClick = { pauseOnLeaveOn.value = false },
@@ -670,6 +824,7 @@ fun SettingsScreen(
                 val newRewardCoins = rewardText.value.toIntOrNull() ?: 0
                 val newDailyGoalBonus = dailyGoalBonusText.value.toIntOrNull() ?: 0
                 val newStreakBonus = streakBonusText.value.toIntOrNull() ?: 0
+                val newAlarmDurationSeconds = alarmDurationText.value.toIntOrNull() ?: 30
                 val wantsToChangePassword = password.value.isNotBlank() || confirmPassword.value.isNotBlank()
 
                 when {
@@ -677,6 +832,7 @@ fun SettingsScreen(
                     newRewardCoins !in 1..100 -> errorMessage.value = "每轮奖励请输入 1 到 100 之间的金币数"
                     newDailyGoalBonus !in 0..500 -> errorMessage.value = "每日目标奖励请输入 0 到 500 之间的金币数"
                     newStreakBonus !in 0..200 -> errorMessage.value = "连续奖励请输入 0 到 200 之间的金币数"
+                    newAlarmDurationSeconds !in 15..60 -> errorMessage.value = "闹钟响铃时长只能设置为 15 到 60 秒"
                     wantsToChangePassword && password.value.length != 6 -> errorMessage.value = "密码必须是 6 位数字"
                     wantsToChangePassword && password.value != confirmPassword.value -> errorMessage.value = "两次输入的密码不一致"
                     else -> {
@@ -689,7 +845,11 @@ fun SettingsScreen(
                             newStreakBonus,
                             notificationsOn.value,
                             alarmReminderOn.value,
-                            pauseOnLeaveOn.value
+                            pauseOnLeaveOn.value,
+                            alarmSoundOn.value,
+                            alarmVibrationOn.value,
+                            newAlarmDurationSeconds,
+                            selectedThemeMode.value
                         )
                     }
                 }
@@ -903,6 +1063,7 @@ fun StatsScreen(
     records: List<FocusRecord>,
     exchangeRecords: List<ExchangeRecord>,
     emergencyExitRecords: List<EmergencyExitRecord>,
+    pauseRecords: List<PauseRecord>,
     totalFocusMinutes: Int,
     coinBalance: Int,
     onBack: () -> Unit,
@@ -925,8 +1086,11 @@ fun StatsScreen(
     val filteredMinutes = filteredRecords.sumOf { it.focusMinutes }
     val filteredCoins = filteredRecords.sumOf { it.rewardCoins }
     val filteredExits = emergencyExitRecords.filter { isInSelectedRange(it.dateText) }
+    val filteredPauses = pauseRecords.filter { isInSelectedRange(it.dateText) }
     val totalEarnedCoins = records.sumOf { it.rewardCoins }
     val totalSpentCoins = exchangeRecords.sumOf { it.costCoins }
+    val totalPauseSeconds = filteredPauses.sumOf { it.durationSeconds }
+    val leavePauseCount = filteredPauses.count { it.reason == ChaomuViewModel.LeavePauseReason }
     val completionRate = if (records.isEmpty() && emergencyExitRecords.isEmpty()) {
         0f
     } else {
@@ -993,6 +1157,10 @@ fun StatsScreen(
                     Text("完成率：${(completionRate * 100).toInt()}%", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("紧急退出：${filteredExits.size} 次", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("暂停次数：${filteredPauses.size} 次，累计 ${totalPauseSeconds / 60} 分 ${totalPauseSeconds % 60} 秒", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("离开应用暂停：$leavePauseCount 次", fontSize = 16.sp)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("当前余额：$coinBalance 金币", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
@@ -1506,7 +1674,13 @@ fun ExchangeGoodCard(
     canAfford: Boolean,
     onExchange: () -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
                 text = good.name,
@@ -1640,7 +1814,13 @@ fun TemplateCard(
     template: PlanTemplate,
     onUseTemplate: () -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
                 text = template.name,
@@ -1683,7 +1863,13 @@ fun PlanCard(
 ) {
     val showDeleteConfirm = remember { mutableStateOf(false) }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(plan.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
 
@@ -1880,28 +2066,31 @@ fun PlanEditScreen(
 
 @Composable
 fun FocusScreen(
-    plan: Plan,
+    session: FocusSessionState,
     emergencyPassword: String,
     alarmReminderEnabled: Boolean,
     pauseOnLeaveEnabled: Boolean,
+    alarmSoundEnabled: Boolean,
+    alarmVibrationEnabled: Boolean,
+    alarmDurationSeconds: Int,
+    onTick: () -> FocusStageEvent?,
     onAlarmReminder: (String, String) -> Unit,
     onStopAlarm: () -> Unit,
     onLeavePaused: () -> Unit,
+    onManualPause: () -> Unit,
+    onResumeSession: () -> Unit,
+    onBeginRest: () -> Unit,
+    onBeginNextCycle: () -> Unit,
     onFinish: (Int) -> Unit,
     onEmergencyExit: (Int, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
-    val isFocusStage = remember { mutableStateOf(true) }
-    val currentCycle = remember { mutableStateOf(1) }
-    val remainingSeconds = remember { mutableStateOf(plan.focusMinutes * 60) }
-    val isPaused = remember { mutableStateOf(false) }
-    val pausedByLeave = remember { mutableStateOf(false) }
-
     val showPasswordInput = remember { mutableStateOf(false) }
     val inputPassword = remember { mutableStateOf("") }
     val errorMessage = remember { mutableStateOf("") }
     val activeAlarmMessage = remember { mutableStateOf("") }
+    val leaveDurationTick = remember { mutableStateOf(System.currentTimeMillis()) }
 
     fun triggerAlarmReminder(title: String, content: String) {
         activeAlarmMessage.value = content
@@ -1913,16 +2102,14 @@ fun FocusScreen(
         onStopAlarm()
     }
 
-    DisposableEffect(lifecycleOwner, pauseOnLeaveEnabled, isFocusStage.value) {
+    DisposableEffect(lifecycleOwner, pauseOnLeaveEnabled, session.stage, session.isPaused) {
         val observer = LifecycleEventObserver { _, event ->
             if (
                 event == Lifecycle.Event.ON_STOP &&
                 pauseOnLeaveEnabled &&
-                isFocusStage.value &&
-                !isPaused.value
+                session.stage == FocusSessionStage.Focus &&
+                !session.isPaused
             ) {
-                isPaused.value = true
-                pausedByLeave.value = true
                 onLeavePaused()
             }
         }
@@ -1933,50 +2120,47 @@ fun FocusScreen(
         }
     }
 
-    LaunchedEffect(plan.id) {
+    LaunchedEffect(session.planId) {
         while (true) {
             delay(1000)
-
-            if (!isPaused.value) {
-                remainingSeconds.value -= 1
-
-                if (remainingSeconds.value <= 0) {
-                    if (isFocusStage.value) {
-                        isFocusStage.value = false
-                        remainingSeconds.value = plan.restMinutes * 60
-                        if (alarmReminderEnabled) {
-                            triggerAlarmReminder("该休息了", "${plan.name} 本轮专注已完成，请开始休息")
-                        }
-                    } else {
-                        if (currentCycle.value < plan.cycleCount) {
-                            currentCycle.value += 1
-                            isFocusStage.value = true
-                            remainingSeconds.value = plan.focusMinutes * 60
-                            if (alarmReminderEnabled) {
-                                triggerAlarmReminder("下一轮专注开始", "${plan.name} 第 ${currentCycle.value} 轮开始")
-                            }
-                        } else {
-                            if (alarmReminderEnabled) {
-                                triggerAlarmReminder("专注计划完成", "${plan.name} 已全部完成")
-                            }
-                            onFinish(plan.focusMinutes * plan.cycleCount)
-                            break
-                        }
-                    }
-                }
+            val event = onTick()
+            if (event != null && alarmReminderEnabled) {
+                triggerAlarmReminder(event.title, event.content)
             }
         }
     }
 
-    val minutes = remainingSeconds.value / 60
-    val seconds = remainingSeconds.value % 60
+    LaunchedEffect(session.leavePausedAtEpochMillis, session.isPaused) {
+        while (session.isPaused && session.leavePausedAtEpochMillis > 0L) {
+            leaveDurationTick.value = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+
+    val minutes = session.remainingSeconds / 60
+    val seconds = session.remainingSeconds % 60
     val timeText = "%02d:%02d".format(minutes, seconds)
     fun emergencyExit() {
         val completedCycles = when {
-            isFocusStage.value -> currentCycle.value - 1
-            else -> currentCycle.value
-        }.coerceAtLeast(0)
+            session.stage == FocusSessionStage.Focus -> session.currentCycle - 1
+            session.stage == FocusSessionStage.WaitingComplete -> session.cycleCount
+            else -> session.currentCycle
+        }.coerceIn(0, session.cycleCount)
         onEmergencyExit(completedCycles, "用户主动触发紧急退出")
+    }
+    val leaveDurationSeconds = if (session.leavePausedAtEpochMillis > 0L) {
+        ((leaveDurationTick.value - session.leavePausedAtEpochMillis) / 1000L).coerceAtLeast(0L).toInt()
+    } else {
+        0
+    }
+    val isRunningStage = session.stage == FocusSessionStage.Focus || session.stage == FocusSessionStage.Rest
+    val stageTitle = when (session.stage) {
+        FocusSessionStage.Focus -> "正在专注"
+        FocusSessionStage.Rest -> "正在休息"
+        FocusSessionStage.WaitingRest -> "本轮专注完成"
+        FocusSessionStage.WaitingNext -> "休息结束"
+        FocusSessionStage.WaitingComplete -> "计划完成"
+        else -> "专注中"
     }
 
     Column(
@@ -1989,7 +2173,7 @@ fun FocusScreen(
         Spacer(modifier = Modifier.height(32.dp))
 
         Text(
-            text = if (isFocusStage.value) "正在专注" else "正在休息",
+            text = stageTitle,
             fontSize = 30.sp,
             fontWeight = FontWeight.Bold
         )
@@ -2000,14 +2184,14 @@ fun FocusScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text("第 ${currentCycle.value} / ${plan.cycleCount} 轮", fontSize = 20.sp)
+        Text("第 ${session.currentCycle} / ${session.cycleCount} 轮", fontSize = 20.sp)
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
-                containerColor = if (isFocusStage.value) {
+                containerColor = if (session.stage == FocusSessionStage.Focus) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
                     MaterialTheme.colorScheme.surfaceVariant
@@ -2016,7 +2200,14 @@ fun FocusScreen(
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
-                    text = if (isFocusStage.value) "专注计时中" else "休息时间",
+                    text = when (session.stage) {
+                        FocusSessionStage.Focus -> "专注计时中"
+                        FocusSessionStage.Rest -> "休息时间"
+                        FocusSessionStage.WaitingRest -> "请确认开始休息"
+                        FocusSessionStage.WaitingNext -> "请确认开始下一轮"
+                        FocusSessionStage.WaitingComplete -> "请确认完成计划"
+                        else -> "专注计时中"
+                    },
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -2024,15 +2215,18 @@ fun FocusScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = if (isFocusStage.value) {
-                        "离开应用会自动暂停计时，返回后点击继续恢复。"
-                    } else {
-                        "休息时间不会触发离开暂停，可以短暂放松。"
+                    text = when (session.stage) {
+                        FocusSessionStage.Focus -> "离开应用会自动暂停计时，返回后点击继续恢复。"
+                        FocusSessionStage.Rest -> "休息时间不会触发离开暂停，可以短暂放松。"
+                        FocusSessionStage.WaitingRest -> "闹钟提醒后流程已暂停，点击开始休息后再进入休息倒计时。"
+                        FocusSessionStage.WaitingNext -> "闹钟提醒后流程已暂停，点击开始下一轮后再继续专注。"
+                        FocusSessionStage.WaitingComplete -> "所有轮次已完成，确认后结算本次专注奖励。"
+                        else -> ""
                     },
                     fontSize = 16.sp
                 )
 
-                if (isFocusStage.value) {
+                if (session.stage == FocusSessionStage.Focus) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("当前方案用于替代锁机，重点防止离开应用后继续累计专注时间。", fontSize = 14.sp)
                 }
@@ -2040,6 +2234,23 @@ fun FocusScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+
+        if (session.isPaused && session.pauseReason.isNotBlank() && isRunningStage) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("已暂停：${session.pauseReason}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    if (session.leavePausedAtEpochMillis > 0L) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("离开应用约 $leaveDurationSeconds 秒，点击继续后恢复计时。", fontSize = 14.sp)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
 
         if (activeAlarmMessage.value.isNotEmpty()) {
             Card(
@@ -2063,45 +2274,70 @@ fun FocusScreen(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Button(
-                onClick = {
-                    isPaused.value = !isPaused.value
-                    if (!isPaused.value) {
-                        pausedByLeave.value = false
+        when (session.stage) {
+            FocusSessionStage.WaitingRest -> {
+                Button(
+                    onClick = {
+                        stopAlarmReminder()
+                        onBeginRest()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("开始休息")
+                }
+            }
+
+            FocusSessionStage.WaitingNext -> {
+                Button(
+                    onClick = {
+                        stopAlarmReminder()
+                        onBeginNextCycle()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("开始下一轮")
+                }
+            }
+
+            FocusSessionStage.WaitingComplete -> {
+                Button(
+                    onClick = {
+                        stopAlarmReminder()
+                        onFinish(session.focusMinutes * session.cycleCount)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("完成计划")
+                }
+            }
+
+            else -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            if (session.isPaused) {
+                                onResumeSession()
+                            } else {
+                                onManualPause()
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (session.isPaused) "继续" else "暂停")
                     }
-                },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(if (isPaused.value) "继续" else "暂停")
-            }
 
-            OutlinedButton(
-                onClick = {
-                    isPaused.value = true
-                    showPasswordInput.value = true
-                    errorMessage.value = ""
-                },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("紧急退出")
-            }
-        }
-
-        if (pausedByLeave.value) {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("已自动暂停", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("检测到专注期间离开应用。为了替代锁机能力，计时已暂停，点击继续后恢复。", fontSize = 14.sp)
+                    OutlinedButton(
+                        onClick = {
+                            showPasswordInput.value = true
+                            errorMessage.value = ""
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("紧急退出")
+                    }
                 }
             }
         }
@@ -2121,7 +2357,10 @@ fun FocusScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Button(
-                            onClick = { emergencyExit() },
+                            onClick = {
+                                stopAlarmReminder()
+                                emergencyExit()
+                            },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("确认退出")
@@ -2147,6 +2386,7 @@ fun FocusScreen(
                         Button(
                             onClick = {
                                 if (inputPassword.value == emergencyPassword) {
+                                    stopAlarmReminder()
                                     emergencyExit()
                                 } else {
                                     errorMessage.value = "密码错误，不能退出"
@@ -2165,7 +2405,6 @@ fun FocusScreen(
                             showPasswordInput.value = false
                             inputPassword.value = ""
                             errorMessage.value = ""
-                            isPaused.value = false
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
