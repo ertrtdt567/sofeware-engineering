@@ -505,6 +505,7 @@ fun SettingsScreen(
     alarmVibrationEnabled: Boolean,
     alarmDurationSeconds: Int,
     themeMode: String,
+    onThemeModeChange: (String) -> Unit,
     onSaveSettings: (Int, String, Int, Int, Int, Boolean, Boolean, Boolean, Boolean, Boolean, Int, String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -581,7 +582,10 @@ fun SettingsScreen(
             ).forEach { (mode, label) ->
                 if (selectedThemeMode.value == mode) {
                     Button(
-                        onClick = { selectedThemeMode.value = mode },
+                        onClick = {
+                            selectedThemeMode.value = mode
+                            onThemeModeChange(mode)
+                        },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -592,7 +596,10 @@ fun SettingsScreen(
                     }
                 } else {
                     OutlinedButton(
-                        onClick = { selectedThemeMode.value = mode },
+                        onClick = {
+                            selectedThemeMode.value = mode
+                            onThemeModeChange(mode)
+                        },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = MaterialTheme.colorScheme.primary
@@ -603,6 +610,10 @@ fun SettingsScreen(
                 }
             }
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text("主题切换会立即生效并保存。", fontSize = 14.sp)
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -1341,6 +1352,9 @@ fun DataManagementScreen(
 ) {
     val backupText = remember { mutableStateOf("") }
     val restoreText = remember { mutableStateOf("") }
+    val showRestoreConfirm = remember { mutableStateOf(false) }
+    val restoreError = remember { mutableStateOf("") }
+    val restorePreview = remember(restoreText.value) { parseBackupJson(restoreText.value) }
 
     Column(
         modifier = modifier
@@ -1378,6 +1392,16 @@ fun DataManagementScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        OutlinedButton(
+            onClick = { backupText.value = "" },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = backupText.value.isNotBlank()
+        ) {
+            Text("清空备份文本")
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         OutlinedTextField(
             value = backupText.value,
             onValueChange = { backupText.value = it },
@@ -1395,7 +1419,11 @@ fun DataManagementScreen(
 
         OutlinedTextField(
             value = restoreText.value,
-            onValueChange = { restoreText.value = it },
+            onValueChange = {
+                restoreText.value = it
+                showRestoreConfirm.value = false
+                restoreError.value = ""
+            },
             label = { Text("粘贴备份文本") },
             modifier = Modifier
                 .fillMaxWidth()
@@ -1405,10 +1433,78 @@ fun DataManagementScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         Button(
-            onClick = { onRestoreBackup(restoreText.value) },
-            modifier = Modifier.fillMaxWidth()
+            onClick = {
+                if (restorePreview == null) {
+                    restoreError.value = "备份文本无法识别，请检查内容是否完整。"
+                    showRestoreConfirm.value = false
+                } else {
+                    restoreError.value = ""
+                    showRestoreConfirm.value = true
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = restoreText.value.isNotBlank()
         ) {
-            Text("恢复备份")
+            Text("检查并恢复备份")
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = {
+                restoreText.value = ""
+                showRestoreConfirm.value = false
+                restoreError.value = ""
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = restoreText.value.isNotBlank()
+        ) {
+            Text("清空恢复文本")
+        }
+
+        if (restoreError.value.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(restoreError.value, color = MaterialTheme.colorScheme.error)
+        }
+
+        if (showRestoreConfirm.value && restorePreview != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("确认恢复备份？", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "将恢复 ${restorePreview.plans.size} 个计划、${restorePreview.records.size} 条专注记录、${restorePreview.exchangeRecords.size} 条兑换记录。",
+                        fontSize = 14.sp
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showRestoreConfirm.value = false },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("取消")
+                        }
+
+                        DangerButton(
+                            onClick = {
+                                onRestoreBackup(restoreText.value)
+                                showRestoreConfirm.value = false
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("确认恢复")
+                        }
+                    }
+                }
+            }
         }
 
         if (message.isNotEmpty()) {
@@ -1581,11 +1677,20 @@ fun ExchangeGoodCard(
     canAfford: Boolean,
     onExchange: () -> Unit
 ) {
+    val muted = isOwned || !canAfford
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            containerColor = if (muted) {
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+            } else {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+            },
+            contentColor = if (muted) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            }
         )
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
@@ -1611,7 +1716,7 @@ fun ExchangeGoodCard(
 
             Button(
                 onClick = onExchange,
-                enabled = !isOwned,
+                enabled = !isOwned && canAfford,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -2098,10 +2203,13 @@ fun FocusScreen(
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
-                containerColor = if (session.stage == FocusSessionStage.Focus) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
+                containerColor = when (session.stage) {
+                    FocusSessionStage.Focus -> MaterialTheme.colorScheme.primaryContainer
+                    FocusSessionStage.Rest -> MaterialTheme.colorScheme.secondaryContainer
+                    FocusSessionStage.WaitingRest,
+                    FocusSessionStage.WaitingNext -> MaterialTheme.colorScheme.secondaryContainer
+                    FocusSessionStage.WaitingComplete -> MaterialTheme.colorScheme.primaryContainer
+                    else -> MaterialTheme.colorScheme.surfaceVariant
                 }
             )
         ) {

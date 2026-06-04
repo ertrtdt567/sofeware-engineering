@@ -389,6 +389,10 @@ fun ChaomuApp(
                     alarmVibrationEnabled = appState.alarmVibrationEnabled.value,
                     alarmDurationSeconds = appState.alarmDurationSeconds.value,
                     themeMode = appState.themeMode.value,
+                    onThemeModeChange = { newThemeMode ->
+                        appState.themeMode.value = ThemeMode.normalize(newThemeMode)
+                        appState.saveAllData(context)
+                    },
                     onSaveSettings = { newGoalMinutes, newPassword, newRewardCoinsPerCycle, newDailyGoalBonus, newStreakBonus, newNotificationsEnabled, newAlarmReminderEnabled, newPauseOnLeaveEnabled, newAlarmSoundEnabled, newAlarmVibrationEnabled, newAlarmDurationSeconds, newThemeMode ->
                         appState.dailyGoalMinutes.value = newGoalMinutes
                         appState.emergencyPassword.value = newPassword
@@ -459,9 +463,8 @@ fun ChaomuApp(
                                     )
                                 )
                                 appState.lastRewardMessage.value = "兑换成功：${good.name}"
-                                appState.shopMessage.value = ""
+                                appState.shopMessage.value = "兑换成功：${good.name}，消耗 ${good.price} 金币，当前余额 ${appState.coinBalance.value} 金币"
                                 appState.saveAllData(context)
-                                appState.currentPage.value = AppPage.Home
                             }
                         }
                     },
@@ -497,9 +500,14 @@ fun ChaomuApp(
                         appState.buildCurrentBackupJson()
                     },
                     onRestoreBackup = { text ->
+                        val backupPreview = parseBackupJson(text)
                         val restored = appState.restoreFromBackupJson(context, text)
                         appState.dataMessage.value = if (restored) {
-                            "恢复成功，当前数据已更新"
+                            if (backupPreview != null) {
+                                "恢复成功：${backupPreview.plans.size} 个计划、${backupPreview.records.size} 条专注记录、${backupPreview.exchangeRecords.size} 条兑换记录已更新"
+                            } else {
+                                "恢复成功，当前数据已更新"
+                            }
                         } else {
                             "恢复失败，请检查备份文本是否完整"
                         }
