@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
@@ -148,16 +147,6 @@ fun ChaomuApp(
     loadInitialData: Boolean = true
 ) {
     val context = LocalContext.current
-    val installedAppNames = remember {
-        runCatching {
-            context.packageManager.getInstalledApplications(0)
-                .map { context.packageManager.getApplicationLabel(it).toString() }
-                .filter { it.isNotBlank() }
-                .distinct()
-                .sorted()
-                .take(60)
-        }.getOrElse { emptyList() }
-    }
 
     if (loadInitialData) {
         LaunchedEffect(Unit) {
@@ -180,7 +169,6 @@ fun ChaomuApp(
                     ownedGoodCount = appState.ownedGoodIds.size,
                     exchangeRecordCount = appState.exchangeRecords.size,
                     emergencyExitCount = appState.emergencyExitRecords.size,
-                    whitelistCount = appState.whitelistApps.size,
                     lastRewardMessage = appState.lastRewardMessage.value,
                     hasEmergencyPassword = appState.emergencyPassword.value.isNotBlank(),
                     rewardCoinsPerCycle = appState.rewardCoinsPerCycle.value,
@@ -207,7 +195,6 @@ fun ChaomuApp(
                         appState.shopMessage.value = ""
                         appState.currentPage.value = AppPage.Shop
                     },
-                    onOpenWhitelist = { appState.currentPage.value = AppPage.Whitelist },
                     onOpenAchievements = { appState.currentPage.value = AppPage.Achievements },
                     onOpenDataManagement = {
                         appState.dataMessage.value = ""
@@ -483,26 +470,6 @@ fun ChaomuApp(
                 )
             }
 
-            AppPage.Whitelist -> {
-                WhitelistScreen(
-                    selectedApps = appState.whitelistApps,
-                    installedAppNames = installedAppNames,
-                    onToggleApp = { appName ->
-                        if (appName != "电话" && appName != "短信") {
-                            if (appState.whitelistApps.contains(appName)) {
-                                appState.whitelistApps.remove(appName)
-                            } else {
-                                appState.whitelistApps.add(appName)
-                            }
-
-                            appState.saveAllData(context)
-                        }
-                    },
-                    onBack = { appState.currentPage.value = AppPage.Home },
-                    modifier = Modifier.padding(innerPadding)
-                )
-            }
-
             AppPage.Achievements -> {
                 AchievementScreen(
                     totalFocusMinutes = appState.totalFocusMinutes.value,
@@ -511,7 +478,6 @@ fun ChaomuApp(
                     completedCount = appState.records.size,
                     coinBalance = appState.coinBalance.value,
                     planCount = appState.plans.size,
-                    whitelistCount = appState.whitelistApps.size,
                     ownedGoodCount = appState.ownedGoodIds.size,
                     onBack = { appState.currentPage.value = AppPage.Home },
                     modifier = Modifier.padding(innerPadding)
@@ -524,7 +490,6 @@ fun ChaomuApp(
                     recordCount = appState.records.size,
                     exchangeRecordCount = appState.exchangeRecords.size,
                     emergencyExitCount = appState.emergencyExitRecords.size,
-                    whitelistCount = appState.whitelistApps.size,
                     coinBalance = appState.coinBalance.value,
                     message = appState.dataMessage.value,
                     onGenerateBackup = {

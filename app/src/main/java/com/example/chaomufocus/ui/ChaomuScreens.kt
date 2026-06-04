@@ -53,7 +53,6 @@ fun HomeScreen(
     ownedGoodCount: Int,
     exchangeRecordCount: Int,
     emergencyExitCount: Int,
-    whitelistCount: Int,
     lastRewardMessage: String,
     hasEmergencyPassword: Boolean,
     rewardCoinsPerCycle: Int,
@@ -65,7 +64,6 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenTemplates: () -> Unit,
     onOpenShop: () -> Unit,
-    onOpenWhitelist: () -> Unit,
     onOpenAchievements: () -> Unit,
     onOpenDataManagement: () -> Unit,
     modifier: Modifier = Modifier
@@ -146,10 +144,6 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    Text("白名单应用：$whitelistCount 个", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
                     Text("奖励规则：每轮 $rewardCoinsPerCycle 金币", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -224,15 +218,6 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             HomeActionButton(
-                onClick = onOpenWhitelist,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("白名单管理")
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            HomeActionButton(
                 onClick = onOpenDataManagement,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -248,7 +233,10 @@ fun HomeScreen(
 
         if (plans.isEmpty()) {
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = softThemeCardColors()
+                ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text("暂无计划", fontSize = 16.sp)
                         Spacer(modifier = Modifier.height(12.dp))
@@ -311,6 +299,47 @@ private fun HomeActionButton(
     }
 }
 
+@Composable
+private fun DangerButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError
+        )
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun DangerOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = MaterialTheme.colorScheme.error
+        )
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun softThemeCardColors() = CardDefaults.cardColors(
+    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+)
+
 private fun themeModeLabel(themeMode: String): String {
     return when (ThemeMode.normalize(themeMode)) {
         ThemeMode.Light -> "浅色"
@@ -327,7 +356,6 @@ fun AchievementScreen(
     completedCount: Int,
     coinBalance: Int,
     planCount: Int,
-    whitelistCount: Int,
     ownedGoodCount: Int,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -338,7 +366,6 @@ fun AchievementScreen(
         completedCount = completedCount,
         coinBalance = coinBalance,
         planCount = planCount,
-        whitelistCount = whitelistCount,
         ownedGoodCount = ownedGoodCount,
         bestStreakDays = bestStreakDays
     )
@@ -1180,7 +1207,10 @@ fun StatsScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = softThemeCardColors()
+            ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     lastSevenDayMinutes.forEach { (day, minutes) ->
                         Text(day, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -1207,7 +1237,10 @@ fun StatsScreen(
 
         if (filteredRecords.isEmpty()) {
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = softThemeCardColors()
+                ) {
                     Text(
                         text = "当前范围暂无专注记录",
                         fontSize = 16.sp,
@@ -1219,7 +1252,10 @@ fun StatsScreen(
             }
         } else {
             items(filteredRecords.reversed()) { record ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = softThemeCardColors()
+                ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(record.planName, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
@@ -1244,7 +1280,10 @@ fun StatsScreen(
         }
 
         items(filteredExits.reversed().take(8)) { exitRecord ->
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = softThemeCardColors()
+            ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text(exitRecord.planName, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
@@ -1261,7 +1300,10 @@ fun StatsScreen(
                 Spacer(modifier = Modifier.height(12.dp))
                 Text("兑换概览", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(12.dp))
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = softThemeCardColors()
+                ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text("兑换次数：${exchangeRecords.size} 次", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
@@ -1284,28 +1326,12 @@ fun StatsScreen(
     }
 }
 
-fun defaultWhitelistCandidates(): List<String> {
-    return listOf(
-        "电话",
-        "短信",
-        "词典",
-        "学习通",
-        "WPS",
-        "计算器",
-        "浏览器",
-        "备忘录",
-        "相机",
-        "文件管理"
-    )
-}
-
 @Composable
 fun DataManagementScreen(
     planCount: Int,
     recordCount: Int,
     exchangeRecordCount: Int,
     emergencyExitCount: Int,
-    whitelistCount: Int,
     coinBalance: Int,
     message: String,
     onGenerateBackup: () -> String,
@@ -1337,7 +1363,7 @@ fun DataManagementScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text("兑换记录 $exchangeRecordCount 条，紧急退出 $emergencyExitCount 次", fontSize = 16.sp)
                 Spacer(modifier = Modifier.height(6.dp))
-                Text("白名单 $whitelistCount 个，金币余额 $coinBalance", fontSize = 16.sp)
+                Text("金币余额 $coinBalance", fontSize = 16.sp)
             }
         }
 
@@ -1397,131 +1423,6 @@ fun DataManagementScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("返回首页")
-        }
-    }
-}
-
-@Composable
-fun WhitelistScreen(
-    selectedApps: List<String>,
-    installedAppNames: List<String>,
-    onToggleApp: (String) -> Unit,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val searchText = remember { mutableStateOf("") }
-    val candidates = (defaultWhitelistCandidates() + installedAppNames).distinct()
-    val filteredCandidates = candidates.filter { appName ->
-        searchText.value.isBlank() || appName.contains(searchText.value, ignoreCase = true)
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp)
-    ) {
-        Text("白名单管理", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-            text = "专注时段内，白名单应用可被允许使用。电话和短信默认保留。",
-            fontSize = 16.sp
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        OutlinedTextField(
-            value = searchText.value,
-            onValueChange = { searchText.value = it.take(30) },
-            label = { Text("搜索应用") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text("当前白名单", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = if (selectedApps.isEmpty()) "暂无应用" else selectedApps.joinToString("、"),
-                    fontSize = 16.sp
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        LazyColumn(modifier = Modifier.weight(1f)) {
-            items(filteredCandidates) { appName ->
-                WhitelistAppCard(
-                    appName = appName,
-                    isSelected = selectedApps.contains(appName),
-                    isRequired = appName == "电话" || appName == "短信",
-                    onToggleApp = {
-                        onToggleApp(appName)
-                    }
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        OutlinedButton(
-            onClick = onBack,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("返回首页")
-        }
-    }
-}
-
-@Composable
-fun WhitelistAppCard(
-    appName: String,
-    isSelected: Boolean,
-    isRequired: Boolean,
-    onToggleApp: () -> Unit
-) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Text(
-                text = appName,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = when {
-                    isRequired -> "系统必要应用，默认保留"
-                    isSelected -> "已加入白名单"
-                    else -> "未加入白名单"
-                },
-                fontSize = 14.sp
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Button(
-                onClick = onToggleApp,
-                enabled = !isRequired,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    when {
-                        isRequired -> "默认保留"
-                        isSelected -> "移出白名单"
-                        else -> "加入白名单"
-                    }
-                )
-            }
         }
     }
 }
@@ -1631,7 +1532,10 @@ fun ExchangeShopScreen(
 
             if (exchangeRecords.isEmpty()) {
                 item {
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = softThemeCardColors()
+                    ) {
                         Text(
                             text = "暂无兑换记录",
                             fontSize = 16.sp,
@@ -1642,7 +1546,10 @@ fun ExchangeShopScreen(
                 }
             } else {
                 items(exchangeRecords.reversed()) { record ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = softThemeCardColors()
+                    ) {
                         Column(modifier = Modifier.padding(20.dp)) {
                             Text(record.goodName, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(8.dp))
@@ -1900,7 +1807,7 @@ fun PlanCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            OutlinedButton(
+            DangerOutlinedButton(
                 onClick = {
                     showDeleteConfirm.value = true
                 },
@@ -1947,7 +1854,7 @@ fun PlanCard(
                                 Text("取消")
                             }
 
-                            Button(
+                            DangerButton(
                                 onClick = onDeletePlan,
                                 modifier = Modifier.weight(1f)
                             ) {
@@ -2329,7 +2236,7 @@ fun FocusScreen(
                         Text(if (session.isPaused) "继续" else "暂停")
                     }
 
-                    OutlinedButton(
+                    DangerOutlinedButton(
                         onClick = {
                             showPasswordInput.value = true
                             errorMessage.value = ""
@@ -2345,7 +2252,10 @@ fun FocusScreen(
         if (showPasswordInput.value) {
             Spacer(modifier = Modifier.height(24.dp))
 
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = softThemeCardColors()
+            ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text("紧急退出验证", fontSize = 20.sp, fontWeight = FontWeight.Bold)
 
@@ -2356,7 +2266,7 @@ fun FocusScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        Button(
+                        DangerButton(
                             onClick = {
                                 stopAlarmReminder()
                                 emergencyExit()
@@ -2383,7 +2293,7 @@ fun FocusScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        Button(
+                        DangerButton(
                             onClick = {
                                 if (inputPassword.value == emergencyPassword) {
                                     stopAlarmReminder()

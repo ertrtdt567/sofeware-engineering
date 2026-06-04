@@ -16,7 +16,6 @@ fun buildAchievements(
     completedCount: Int,
     coinBalance: Int,
     planCount: Int,
-    whitelistCount: Int,
     ownedGoodCount: Int,
     bestStreakDays: Int
 ): List<Achievement> {
@@ -74,18 +73,6 @@ fun buildAchievements(
             description = "创建 5 个专注计划",
             unlocked = planCount >= 5,
             progressText = "${minOf(planCount, 5)} / 5 个"
-        ),
-        Achievement(
-            title = "安全守护",
-            description = "设置 3 个以上白名单应用",
-            unlocked = whitelistCount >= 3,
-            progressText = "${minOf(whitelistCount, 3)} / 3 个"
-        ),
-        Achievement(
-            title = "白名单熟手",
-            description = "设置 5 个以上白名单应用",
-            unlocked = whitelistCount >= 5,
-            progressText = "${minOf(whitelistCount, 5)} / 5 个"
         ),
         Achievement(
             title = "奖励收藏家",

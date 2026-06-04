@@ -8,7 +8,6 @@ object AppPage {
     const val Settings = "settings"
     const val Templates = "templates"
     const val Shop = "shop"
-    const val Whitelist = "whitelist"
     const val Achievements = "achievements"
     const val DataManagement = "dataManagement"
 }
