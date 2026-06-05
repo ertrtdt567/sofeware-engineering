@@ -4,6 +4,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,6 +74,11 @@ fun HomeScreen(
     } else {
         (todayFocusMinutes.toFloat() / dailyGoalMinutes.toFloat()).coerceIn(0f, 1f)
     }
+    val goalText = if (todayFocusMinutes >= dailyGoalMinutes) {
+        "今日目标已完成"
+    } else {
+        "还差 ${(dailyGoalMinutes - todayFocusMinutes).coerceAtLeast(0)} 分钟达成目标"
+    }
 
     LazyColumn(
         modifier = modifier
@@ -81,8 +87,9 @@ fun HomeScreen(
     ) {
         item {
             Text("朝暮专注", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("把专注计划拆成清楚的一轮一轮。", fontSize = 15.sp)
+            Spacer(modifier = Modifier.height(20.dp))
         }
 
         item {
@@ -91,79 +98,46 @@ fun HomeScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text(
-                        "当前等级：${focusLevelTitle(totalFocusMinutes, completedFocusCount)}",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text("累计专注", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("$totalFocusMinutes 分钟", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text("今日专注", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("今日进度", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("$todayFocusMinutes 分钟", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text("每日目标：$todayFocusMinutes / $dailyGoalMinutes 分钟", fontSize = 16.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("$todayFocusMinutes / $dailyGoalMinutes 分钟 · $goalText", fontSize = 15.sp)
                     Spacer(modifier = Modifier.height(8.dp))
                     LinearProgressIndicator(
                         progress = { goalProgress },
                         modifier = Modifier.fillMaxWidth()
                     )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text("连续打卡：$currentStreakDays 天", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("历史最长：$bestStreakDays 天", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text("金币余额", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("$coinBalance 金币", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text("已兑换奖励：$ownedGoodCount 个", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text("兑换记录：$exchangeRecordCount 条", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text("紧急退出：$emergencyExitCount 次", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text("奖励规则：每轮 $rewardCoinsPerCycle 金币", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("当前等级：${focusLevelTitle(totalFocusMinutes, completedFocusCount)}", fontSize = 15.sp)
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
         }
 
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                MetricTile("累计专注", "$totalFocusMinutes 分钟", Modifier.weight(1f))
+                MetricTile("连续打卡", "$currentStreakDays 天", Modifier.weight(1f))
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                MetricTile("金币余额", "$coinBalance 枚", Modifier.weight(1f))
+                MetricTile("已兑换", "$ownedGoodCount 个", Modifier.weight(1f))
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
         if (lastRewardMessage.isNotEmpty()) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                ) {
-                    Text(
-                        text = lastRewardMessage,
-                        fontSize = 16.sp,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-
+                MessageBanner(lastRewardMessage)
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
@@ -233,14 +207,25 @@ fun HomeScreen(
 
         if (plans.isEmpty()) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = softThemeCardColors()
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Text("暂无计划", fontSize = 16.sp)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text("点击下方按钮创建你的第一个专注计划", fontSize = 14.sp)
+                SectionCard("暂无计划") {
+                    Text("先创建一个计划，或从模板快速开始。", fontSize = 14.sp)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Button(
+                            onClick = onCreatePlan,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("新建计划")
+                        }
+                        OutlinedButton(
+                            onClick = onOpenTemplates,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("使用模板")
+                        }
                     }
                 }
 
@@ -265,11 +250,13 @@ fun HomeScreen(
         item {
             Spacer(modifier = Modifier.height(12.dp))
 
-            HomeActionButton(
-                onClick = onCreatePlan,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("+ 新建计划", fontSize = 18.sp)
+            if (plans.isNotEmpty()) {
+                HomeActionButton(
+                    onClick = onCreatePlan,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("+ 新建计划", fontSize = 18.sp)
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -339,6 +326,153 @@ private fun softThemeCardColors() = CardDefaults.cardColors(
     containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
 )
+
+@Composable
+private fun SectionCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = softThemeCardColors()
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(12.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun MetricTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(label, fontSize = 14.sp)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun MessageBanner(
+    message: String,
+    modifier: Modifier = Modifier,
+    danger: Boolean = false
+) {
+    if (message.isNotEmpty()) {
+        Card(
+            modifier = modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = if (danger) {
+                    MaterialTheme.colorScheme.errorContainer
+                } else {
+                    MaterialTheme.colorScheme.secondaryContainer
+                },
+                contentColor = if (danger) {
+                    MaterialTheme.colorScheme.onErrorContainer
+                } else {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                }
+            )
+        ) {
+            Text(
+                text = message,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(if (checked) "已开启" else "已关闭", fontSize = 13.sp)
+        }
+
+        if (checked) {
+            Button(onClick = { onCheckedChange(false) }) {
+                Text("关闭")
+            }
+        } else {
+            OutlinedButton(onClick = { onCheckedChange(true) }) {
+                Text("开启")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SegmentedChoiceRow(
+    options: List<Pair<String, String>>,
+    selectedValue: String,
+    onSelected: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        options.forEach { (value, label) ->
+            if (selectedValue == value) {
+                Button(
+                    onClick = { onSelected(value) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(label)
+                }
+            } else {
+                OutlinedButton(
+                    onClick = { onSelected(value) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(label)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NumberPresetRow(
+    options: List<String>,
+    selectedValue: String,
+    suffix: String = "",
+    onSelected: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    SegmentedChoiceRow(
+        options = options.map { it to "$it$suffix" },
+        selectedValue = selectedValue,
+        onSelected = onSelected,
+        modifier = modifier
+    )
+}
 
 private fun themeModeLabel(themeMode: String): String {
     return when (ThemeMode.normalize(themeMode)) {
@@ -525,6 +659,42 @@ fun SettingsScreen(
     val selectedThemeMode = remember { mutableStateOf(ThemeMode.normalize(themeMode)) }
     val errorMessage = remember { mutableStateOf("") }
 
+    fun saveSettings() {
+        val newGoalMinutes = goalText.value.toIntOrNull() ?: 0
+        val newRewardCoins = rewardText.value.toIntOrNull() ?: 0
+        val newDailyGoalBonus = dailyGoalBonusText.value.toIntOrNull() ?: 0
+        val newStreakBonus = streakBonusText.value.toIntOrNull() ?: 0
+        val newAlarmDurationSeconds = alarmDurationText.value.toIntOrNull() ?: 30
+        val wantsToChangePassword = password.value.isNotBlank() || confirmPassword.value.isNotBlank()
+
+        when {
+            newGoalMinutes !in 1..600 -> errorMessage.value = "每日目标请输入 1 到 600 之间的分钟数"
+            newRewardCoins !in 1..100 -> errorMessage.value = "每轮奖励请输入 1 到 100 之间的金币数"
+            newDailyGoalBonus !in 0..500 -> errorMessage.value = "每日目标奖励请输入 0 到 500 之间的金币数"
+            newStreakBonus !in 0..200 -> errorMessage.value = "连续奖励请输入 0 到 200 之间的金币数"
+            newAlarmDurationSeconds !in 15..60 -> errorMessage.value = "闹钟响铃时长只能设置为 15 到 60 秒"
+            wantsToChangePassword && password.value.length != 6 -> errorMessage.value = "密码必须是 6 位数字"
+            wantsToChangePassword && password.value != confirmPassword.value -> errorMessage.value = "两次输入的密码不一致"
+            else -> {
+                val passwordToSave = if (wantsToChangePassword) password.value else currentPassword
+                onSaveSettings(
+                    newGoalMinutes,
+                    passwordToSave,
+                    newRewardCoins,
+                    newDailyGoalBonus,
+                    newStreakBonus,
+                    notificationsOn.value,
+                    alarmReminderOn.value,
+                    pauseOnLeaveOn.value,
+                    alarmSoundOn.value,
+                    alarmVibrationOn.value,
+                    newAlarmDurationSeconds,
+                    selectedThemeMode.value
+                )
+            }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -535,363 +705,173 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text("当前配置", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("每日目标：$currentGoalMinutes 分钟", fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text("紧急退出密码：${if (currentPassword.isBlank()) "未设置" else "已设置"}", fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text("奖励规则：每完成 1 轮奖励 $rewardCoinsPerCycle 金币", fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text("目标奖励：$dailyGoalBonusCoins 金币；连续奖励：$streakBonusCoins 金币", fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text("完成通知：${if (notificationsEnabled) "已开启" else "已关闭"}", fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text("闹钟提醒：${if (alarmReminderEnabled) "已开启" else "已关闭"}", fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    "闹钟反馈：声音${if (alarmSoundEnabled) "开" else "关"}，震动${if (alarmVibrationEnabled) "开" else "关"}，$alarmDurationSeconds 秒",
-                    fontSize = 16.sp
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text("离开应用暂停：${if (pauseOnLeaveEnabled) "已开启" else "已关闭"}", fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text("主题模式：${themeModeLabel(themeMode)}", fontSize = 16.sp)
-            }
+        SectionCard("当前配置") {
+            Text("每日目标：$currentGoalMinutes 分钟", fontSize = 16.sp)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("每轮奖励：$rewardCoinsPerCycle 金币", fontSize = 16.sp)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("提醒：通知${if (notificationsEnabled) "开" else "关"}，闹钟${if (alarmReminderEnabled) "开" else "关"}", fontSize = 16.sp)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("紧急退出密码：${if (currentPassword.isBlank()) "未设置" else "已设置"}", fontSize = 16.sp)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("主题模式：${themeModeLabel(themeMode)}", fontSize = 16.sp)
         }
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Text("外观主题", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf(
-                ThemeMode.FollowSystem to "跟随系统",
-                ThemeMode.Light to "浅色",
-                ThemeMode.Dark to "深色"
-            ).forEach { (mode, label) ->
-                if (selectedThemeMode.value == mode) {
-                    Button(
-                        onClick = {
-                            selectedThemeMode.value = mode
-                            onThemeModeChange(mode)
-                        },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    ) {
-                        Text(label)
-                    }
-                } else {
-                    OutlinedButton(
-                        onClick = {
-                            selectedThemeMode.value = mode
-                            onThemeModeChange(mode)
-                        },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.primary
-                        )
-                    ) {
-                        Text(label)
-                    }
+        SectionCard("外观") {
+            SegmentedChoiceRow(
+                options = listOf(
+                    ThemeMode.FollowSystem to "跟随",
+                    ThemeMode.Light to "浅色",
+                    ThemeMode.Dark to "深色"
+                ),
+                selectedValue = selectedThemeMode.value,
+                onSelected = { mode ->
+                    selectedThemeMode.value = mode
+                    onThemeModeChange(mode)
                 }
-            }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("主题切换会立即生效并保存。", fontSize = 14.sp)
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        Text("主题切换会立即生效并保存。", fontSize = 14.sp)
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text("每日目标", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = goalText.value,
-            onValueChange = { newValue ->
-                goalText.value = newValue.filter { it.isDigit() }.take(3)
-                errorMessage.value = ""
-            },
-            label = { Text("目标分钟数") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf("30", "60", "90").forEach { option ->
-                OutlinedButton(
-                    onClick = { goalText.value = option },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(option)
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text("奖励规则", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = rewardText.value,
-            onValueChange = { newValue ->
-                rewardText.value = newValue.filter { it.isDigit() }.take(3)
-                errorMessage.value = ""
-            },
-            label = { Text("每轮奖励金币数") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = dailyGoalBonusText.value,
-            onValueChange = { newValue ->
-                dailyGoalBonusText.value = newValue.filter { it.isDigit() }.take(3)
-                errorMessage.value = ""
-            },
-            label = { Text("每日目标达成奖励金币数") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = streakBonusText.value,
-            onValueChange = { newValue ->
-                streakBonusText.value = newValue.filter { it.isDigit() }.take(3)
-                errorMessage.value = ""
-            },
-            label = { Text("连续达标奖励金币数") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        if (notificationsOn.value) {
-            Button(
-                onClick = { notificationsOn.value = false },
+        SectionCard("目标与奖励") {
+            OutlinedTextField(
+                value = goalText.value,
+                onValueChange = { newValue ->
+                    goalText.value = newValue.filter { it.isDigit() }.take(3)
+                    errorMessage.value = ""
+                },
+                label = { Text("每日目标分钟数") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("完成通知：已开启")
-            }
-        } else {
-            OutlinedButton(
-                onClick = { notificationsOn.value = true },
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            NumberPresetRow(
+                options = listOf("30", "60", "90"),
+                selectedValue = goalText.value,
+                suffix = "分",
+                onSelected = { goalText.value = it }
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = rewardText.value,
+                onValueChange = { newValue ->
+                    rewardText.value = newValue.filter { it.isDigit() }.take(3)
+                    errorMessage.value = ""
+                },
+                label = { Text("每轮奖励金币数") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("完成通知：已关闭")
-            }
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = dailyGoalBonusText.value,
+                onValueChange = { newValue ->
+                    dailyGoalBonusText.value = newValue.filter { it.isDigit() }.take(3)
+                    errorMessage.value = ""
+                },
+                label = { Text("每日目标达成奖励金币数") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = streakBonusText.value,
+                onValueChange = { newValue ->
+                    streakBonusText.value = newValue.filter { it.isDigit() }.take(3)
+                    errorMessage.value = ""
+                },
+                label = { Text("连续达标奖励金币数") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        if (alarmReminderOn.value) {
-            Button(
-                onClick = { alarmReminderOn.value = false },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("闹钟提醒：已开启")
-            }
-        } else {
-            OutlinedButton(
-                onClick = { alarmReminderOn.value = true },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("闹钟提醒：已关闭")
-            }
+        SectionCard("提醒") {
+            ToggleRow("完成通知", notificationsOn.value, { notificationsOn.value = it })
+            Spacer(modifier = Modifier.height(12.dp))
+            ToggleRow("闹钟提醒", alarmReminderOn.value, { alarmReminderOn.value = it })
+            Spacer(modifier = Modifier.height(12.dp))
+            ToggleRow("闹钟声音", alarmSoundOn.value, { alarmSoundOn.value = it })
+            Spacer(modifier = Modifier.height(12.dp))
+            ToggleRow("闹钟震动", alarmVibrationOn.value, { alarmVibrationOn.value = it })
+            Spacer(modifier = Modifier.height(12.dp))
+            Text("响铃时长", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+            NumberPresetRow(
+                options = listOf("15", "30", "60"),
+                selectedValue = alarmDurationText.value,
+                suffix = "秒",
+                onSelected = { alarmDurationText.value = it }
+            )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (alarmSoundOn.value) {
-                Button(
-                    onClick = { alarmSoundOn.value = false },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("声音：开")
-                }
-            } else {
-                OutlinedButton(
-                    onClick = { alarmSoundOn.value = true },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("声音：关")
-                }
-            }
-
-            if (alarmVibrationOn.value) {
-                Button(
-                    onClick = { alarmVibrationOn.value = false },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("震动：开")
-                }
-            } else {
-                OutlinedButton(
-                    onClick = { alarmVibrationOn.value = true },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("震动：关")
-                }
-            }
+        SectionCard("专注保护") {
+            ToggleRow("离开应用自动暂停", pauseOnLeaveOn.value, { pauseOnLeaveOn.value = it })
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("开启后，专注阶段切到后台会暂停计时。", fontSize = 14.sp)
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        Text("闹钟响铃时长", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf("15", "30", "60").forEach { option ->
-                if (alarmDurationText.value == option) {
-                    Button(
-                        onClick = { alarmDurationText.value = option },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("${option}秒")
-                    }
-                } else {
-                    OutlinedButton(
-                        onClick = { alarmDurationText.value = option },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("${option}秒")
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        if (pauseOnLeaveOn.value) {
-            Button(
-                onClick = { pauseOnLeaveOn.value = false },
+        SectionCard("紧急退出") {
+            Text(
+                text = if (currentPassword.isBlank()) "当前未设置密码。" else "当前已设置密码。",
+                fontSize = 14.sp
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = password.value,
+                onValueChange = {
+                    password.value = it.filter { char -> char.isDigit() }.take(6)
+                    errorMessage.value = ""
+                },
+                label = { Text("新的 6 位数字密码") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("离开应用自动暂停：已开启")
-            }
-        } else {
-            OutlinedButton(
-                onClick = { pauseOnLeaveOn.value = true },
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = confirmPassword.value,
+                onValueChange = {
+                    confirmPassword.value = it.filter { char -> char.isDigit() }.take(6)
+                    errorMessage.value = ""
+                },
+                label = { Text("再次输入新密码") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("离开应用自动暂停：已关闭")
-            }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("留空会保留当前密码。", fontSize = 14.sp)
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text("紧急退出密码", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = password.value,
-            onValueChange = {
-                password.value = it.filter { char -> char.isDigit() }.take(6)
-                errorMessage.value = ""
-            },
-            label = { Text("设置新的 6 位数字密码") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = confirmPassword.value,
-            onValueChange = {
-                confirmPassword.value = it.filter { char -> char.isDigit() }.take(6)
-                errorMessage.value = ""
-            },
-            label = { Text("再次输入新密码") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text("留空密码输入框会保留当前密码。", fontSize = 14.sp)
-
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         if (errorMessage.value.isNotEmpty()) {
-            Text(errorMessage.value, color = MaterialTheme.colorScheme.error)
+            MessageBanner(errorMessage.value, danger = true)
             Spacer(modifier = Modifier.height(12.dp))
         }
 
         Button(
-            onClick = {
-                val newGoalMinutes = goalText.value.toIntOrNull() ?: 0
-                val newRewardCoins = rewardText.value.toIntOrNull() ?: 0
-                val newDailyGoalBonus = dailyGoalBonusText.value.toIntOrNull() ?: 0
-                val newStreakBonus = streakBonusText.value.toIntOrNull() ?: 0
-                val newAlarmDurationSeconds = alarmDurationText.value.toIntOrNull() ?: 30
-                val wantsToChangePassword = password.value.isNotBlank() || confirmPassword.value.isNotBlank()
-
-                when {
-                    newGoalMinutes !in 1..600 -> errorMessage.value = "每日目标请输入 1 到 600 之间的分钟数"
-                    newRewardCoins !in 1..100 -> errorMessage.value = "每轮奖励请输入 1 到 100 之间的金币数"
-                    newDailyGoalBonus !in 0..500 -> errorMessage.value = "每日目标奖励请输入 0 到 500 之间的金币数"
-                    newStreakBonus !in 0..200 -> errorMessage.value = "连续奖励请输入 0 到 200 之间的金币数"
-                    newAlarmDurationSeconds !in 15..60 -> errorMessage.value = "闹钟响铃时长只能设置为 15 到 60 秒"
-                    wantsToChangePassword && password.value.length != 6 -> errorMessage.value = "密码必须是 6 位数字"
-                    wantsToChangePassword && password.value != confirmPassword.value -> errorMessage.value = "两次输入的密码不一致"
-                    else -> {
-                        val passwordToSave = if (wantsToChangePassword) password.value else currentPassword
-                        onSaveSettings(
-                            newGoalMinutes,
-                            passwordToSave,
-                            newRewardCoins,
-                            newDailyGoalBonus,
-                            newStreakBonus,
-                            notificationsOn.value,
-                            alarmReminderOn.value,
-                            pauseOnLeaveOn.value,
-                            alarmSoundOn.value,
-                            alarmVibrationOn.value,
-                            newAlarmDurationSeconds,
-                            selectedThemeMode.value
-                        )
-                    }
-                }
-            },
+            onClick = { saveSettings() },
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("保存设置")
@@ -1109,6 +1089,7 @@ fun StatsScreen(
 ) {
     val todayDate = currentDateText()
     val selectedRange = remember { mutableStateOf("今日") }
+    val showAllRecords = remember { mutableStateOf(false) }
     val ranges = listOf("今日", "本周", "本月", "全部")
 
     fun isInSelectedRange(dateText: String): Boolean {
@@ -1143,6 +1124,11 @@ fun StatsScreen(
     val topPlanName = records.groupBy { it.planName }
         .maxByOrNull { (_, planRecords) -> planRecords.sumOf { it.focusMinutes } }
         ?.key ?: "暂无"
+    val visibleRecords = if (showAllRecords.value) {
+        filteredRecords.reversed()
+    } else {
+        filteredRecords.reversed().take(10)
+    }
 
     LazyColumn(
         modifier = modifier
@@ -1179,37 +1165,38 @@ fun StatsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Card(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Text("${selectedRange.value}概览", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("专注时长：$filteredMinutes 分钟", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("完成次数：${filteredRecords.size} 次", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("获得金币：$filteredCoins 金币", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("完成率：${(completionRate * 100).toInt()}%", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("紧急退出：${filteredExits.size} 次", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("暂停次数：${filteredPauses.size} 次，累计 ${totalPauseSeconds / 60} 分 ${totalPauseSeconds % 60} 秒", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("离开应用暂停：$leavePauseCount 次", fontSize = 16.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("当前余额：$coinBalance 金币", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("累计专注：$totalFocusMinutes 分钟", fontSize = 16.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("近 7 日均值：$lastSevenAverage 分钟 / 日", fontSize = 16.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("常用计划：$topPlanName", fontSize = 16.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("金币收支：收入 $totalEarnedCoins，兑换支出 $totalSpentCoins", fontSize = 16.sp)
-                }
+                MetricTile("专注时长", "$filteredMinutes 分钟", Modifier.weight(1f))
+                MetricTile("完成次数", "${filteredRecords.size} 次", Modifier.weight(1f))
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                MetricTile("金币收入", "$filteredCoins 枚", Modifier.weight(1f))
+                MetricTile("暂停次数", "${filteredPauses.size} 次", Modifier.weight(1f))
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            SectionCard("${selectedRange.value}概览") {
+                Text("完成率：${(completionRate * 100).toInt()}%", fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text("紧急退出：${filteredExits.size} 次，离开暂停：$leavePauseCount 次", fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text("暂停累计：${totalPauseSeconds / 60} 分 ${totalPauseSeconds % 60} 秒", fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text("当前余额：$coinBalance 金币，累计专注：$totalFocusMinutes 分钟", fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text("近 7 日均值：$lastSevenAverage 分钟 / 日，常用计划：$topPlanName", fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text("金币收支：收入 $totalEarnedCoins，兑换支出 $totalSpentCoins", fontSize = 16.sp)
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -1218,11 +1205,10 @@ fun StatsScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = softThemeCardColors()
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
+            SectionCard("趋势明细") {
+                if (maxDayMinutes == 0) {
+                    Text("最近 7 天还没有专注记录。", fontSize = 15.sp)
+                } else {
                     lastSevenDayMinutes.forEach { (day, minutes) ->
                         Text(day, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(6.dp))
@@ -1262,7 +1248,7 @@ fun StatsScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
         } else {
-            items(filteredRecords.reversed()) { record ->
+            items(visibleRecords) { record ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = softThemeCardColors()
@@ -1279,6 +1265,17 @@ fun StatsScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
+            }
+            if (filteredRecords.size > 10) {
+                item {
+                    OutlinedButton(
+                        onClick = { showAllRecords.value = !showAllRecords.value },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (showAllRecords.value) "收起" else "显示全部")
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
             }
         }
 
@@ -1366,105 +1363,98 @@ fun DataManagementScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text("当前数据", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("计划 $planCount 个，专注记录 $recordCount 条", fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text("兑换记录 $exchangeRecordCount 条，紧急退出 $emergencyExitCount 次", fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text("金币余额 $coinBalance", fontSize = 16.sp)
+        SectionCard("当前数据") {
+            Text("计划 $planCount 个，专注记录 $recordCount 条", fontSize = 16.sp)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("兑换记录 $exchangeRecordCount 条，紧急退出 $emergencyExitCount 次", fontSize = 16.sp)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("金币余额 $coinBalance", fontSize = 16.sp)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        SectionCard("生成备份") {
+            Button(
+                onClick = { backupText.value = onGenerateBackup() },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("生成备份文本")
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedButton(
+                onClick = { backupText.value = "" },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = backupText.value.isNotBlank()
+            ) {
+                Text("清空备份文本")
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = backupText.value,
+                onValueChange = { backupText.value = it },
+                label = { Text("备份文本") },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+            )
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        Button(
-            onClick = { backupText.value = onGenerateBackup() },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("生成备份文本")
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedButton(
-            onClick = { backupText.value = "" },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = backupText.value.isNotBlank()
-        ) {
-            Text("清空备份文本")
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = backupText.value,
-            onValueChange = { backupText.value = it },
-            label = { Text("备份文本") },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(180.dp)
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text("恢复数据", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = restoreText.value,
-            onValueChange = {
-                restoreText.value = it
-                showRestoreConfirm.value = false
-                restoreError.value = ""
-            },
-            label = { Text("粘贴备份文本") },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(180.dp)
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Button(
-            onClick = {
-                if (restorePreview == null) {
-                    restoreError.value = "备份文本无法识别，请检查内容是否完整。"
+        SectionCard("恢复数据") {
+            OutlinedTextField(
+                value = restoreText.value,
+                onValueChange = {
+                    restoreText.value = it
                     showRestoreConfirm.value = false
-                } else {
                     restoreError.value = ""
-                    showRestoreConfirm.value = true
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = restoreText.value.isNotBlank()
-        ) {
-            Text("检查并恢复备份")
-        }
+                },
+                label = { Text("粘贴备份文本") },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+            )
 
-        Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-        OutlinedButton(
-            onClick = {
-                restoreText.value = ""
-                showRestoreConfirm.value = false
-                restoreError.value = ""
-            },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = restoreText.value.isNotBlank()
-        ) {
-            Text("清空恢复文本")
+            Button(
+                onClick = {
+                    if (restorePreview == null) {
+                        restoreError.value = "备份文本无法识别，请检查内容是否完整。"
+                        showRestoreConfirm.value = false
+                    } else {
+                        restoreError.value = ""
+                        showRestoreConfirm.value = true
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = restoreText.value.isNotBlank()
+            ) {
+                Text("检查并恢复备份")
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedButton(
+                onClick = {
+                    restoreText.value = ""
+                    showRestoreConfirm.value = false
+                    restoreError.value = ""
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = restoreText.value.isNotBlank()
+            ) {
+                Text("清空恢复文本")
+            }
         }
 
         if (restoreError.value.isNotEmpty()) {
             Spacer(modifier = Modifier.height(12.dp))
-            Text(restoreError.value, color = MaterialTheme.colorScheme.error)
+            MessageBanner(restoreError.value, danger = true)
         }
 
         if (showRestoreConfirm.value && restorePreview != null) {
@@ -1478,7 +1468,7 @@ fun DataManagementScreen(
                     Text("确认恢复备份？", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        "将恢复 ${restorePreview.plans.size} 个计划、${restorePreview.records.size} 条专注记录、${restorePreview.exchangeRecords.size} 条兑换记录。",
+                        "将恢复 ${restorePreview.plans.size} 个计划、${restorePreview.records.size} 条专注记录、${restorePreview.exchangeRecords.size} 条兑换记录、${restorePreview.pauseRecords.size} 条暂停记录。",
                         fontSize = 14.sp
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -1509,7 +1499,7 @@ fun DataManagementScreen(
 
         if (message.isNotEmpty()) {
             Spacer(modifier = Modifier.height(12.dp))
-            Text(message, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            MessageBanner(message)
         }
 
         Spacer(modifier = Modifier.height(20.dp))
@@ -1588,17 +1578,7 @@ fun ExchangeShopScreen(
 
         if (message.isNotEmpty()) {
             Spacer(modifier = Modifier.height(16.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-            ) {
-                Text(
-                    text = message,
-                    fontSize = 16.sp,
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
+            MessageBanner(message)
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -1711,6 +1691,15 @@ fun ExchangeGoodCard(
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
+
+            if (muted) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = if (isOwned) "状态：已兑换" else "状态：金币不足",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -2231,20 +2220,15 @@ fun FocusScreen(
 
                 Text(
                     text = when (session.stage) {
-                        FocusSessionStage.Focus -> "离开应用会自动暂停计时，返回后点击继续恢复。"
-                        FocusSessionStage.Rest -> "休息时间不会触发离开暂停，可以短暂放松。"
-                        FocusSessionStage.WaitingRest -> "闹钟提醒后流程已暂停，点击开始休息后再进入休息倒计时。"
-                        FocusSessionStage.WaitingNext -> "闹钟提醒后流程已暂停，点击开始下一轮后再继续专注。"
-                        FocusSessionStage.WaitingComplete -> "所有轮次已完成，确认后结算本次专注奖励。"
+                        FocusSessionStage.Focus -> "离开应用会自动暂停专注计时。"
+                        FocusSessionStage.Rest -> "休息阶段可以短暂离开。"
+                        FocusSessionStage.WaitingRest -> "确认后进入休息倒计时。"
+                        FocusSessionStage.WaitingNext -> "确认后开始下一轮专注。"
+                        FocusSessionStage.WaitingComplete -> "确认后结算本次专注奖励。"
                         else -> ""
                     },
                     fontSize = 16.sp
                 )
-
-                if (session.stage == FocusSessionStage.Focus) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("当前方案用于替代锁机，重点防止离开应用后继续累计专注时间。", fontSize = 14.sp)
-                }
             }
         }
 
@@ -2270,7 +2254,10 @@ fun FocusScreen(
         if (activeAlarmMessage.value.isNotEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                )
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("闹钟提醒中", fontSize = 18.sp, fontWeight = FontWeight.Bold)
